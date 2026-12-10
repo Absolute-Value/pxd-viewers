@@ -1,0 +1,21 @@
+[package]
+name = "pptview"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+cosmic-text = "0.19.0"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
+roxmltree = "0.21.2"
+softbuffer = "0.4.8"
+swash = "0.2.10"
+tiny-skia = "0.12.0"
+winit = "0.30.13"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
