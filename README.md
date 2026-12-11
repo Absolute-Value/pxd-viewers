@@ -1,47 +1,76 @@
-# pptview — 軽量 PPTX ビューア（Rust）
+# Office Viewers — 軽量 pptx / xlsx / docx ビューア（Rust）
 
-PowerPoint の表示にできるだけ近づけることを目指した、単体で動く軽量ビューアです。
-GPU もランタイムも不要で、`pptview.exe` 1つ（約 4MB）で動きます。
+PowerPoint・Excel・Word のファイルを**閲覧するだけ**の、軽量な単体 EXE 3 つをまとめたリポジトリです。
+Office や LibreOffice は不要です。どの EXE もランタイムなしで動きます。
 
-## 使い方
-- `pptview.exe` に `.pptx` をドラッグ＆ドロップする。またはウィンドウにファイルをドロップする。
-- コマンドラインからは `pptview.exe file.pptx` で開けます。
-- PNG に書き出す場合：`pptview.exe file.pptx --png 出力先フォルダ [--width 1920] [--slide 3]`
+| アプリ | 対象 | EXE のサイズ（目安） | 表示の仕組み | 詳細 |
+|---|---|---|---|---|
+| `pptview.exe` | .pptx / .pptm / .ppsx | 約 4 MB | 自前描画（tiny-skia、GPU 不要） | [pptview/README.md](pptview/README.md) |
+| `xlsx-viewer.exe` | .xlsx / .xlsm | 約 4 MB | egui（OpenGL） | [xlsx-viewer/README.md](xlsx-viewer/README.md) |
+| `docx-viewer.exe` | .docx / .docm | 約 1 MB | OS 内蔵の WebView2（Windows 10/11 に標準搭載） | [docx-viewer/README.md](docx-viewer/README.md) |
 
-| 操作 | キー / マウス |
-|---|---|
-| 次のスライド | → ↓ Space Enter PageDown、左クリック、ホイール下 |
-| 前のスライド | ← ↑ Backspace PageUp、右クリック、ホイール上 |
-| 最初 / 最後 | Home / End |
-| 全画面の切り替え | F5 / F11 |
-| 全画面を解除 / 終了 | Esc |
+## インストール（Windows 10 / 11）
 
-## 対応状況
-- テーマ（配色、フォント、塗り・線・効果のスタイル）、マスター→レイアウト→スライドの継承、カラーマップの上書き
-- PowerPoint 公式の図形定義 187 種類（計算式をそのまま評価）と、ユーザー定義図形（custGeom）
-- 塗り：単色、線形・放射状グラデーション、画像（トリミング、透明度、タイル、duotone）、パターン（近似）
-- 線：太さ、破線、端の形、矢印。影：外側の影（ぼかし付き）
-- 文字：段落ごとの書式の継承、箇条書き（記号・番号）、行間、段落前後の間隔、
-  自動調整（縮小）、縦書き（回転）、上付き・下付き、下線、取り消し線、和文と欧文のフォント切り替え
-- 表（表スタイル、帯色、結合セル、罫線、文字量に応じた行の高さ）
-- グラフ：棒、折れ線、面、円、ドーナツ、散布図（ファイルに保存された値で描画）
-- SmartArt（PowerPoint が保存した描画データを使用）、グループ、画像
+1. [Releases](../../releases) から `OfficeViewers-Setup-<バージョン>.exe` をダウンロードして実行します。
+2. 次のチェックはいずれも最初から ON になっています。
+   - **pptx / xlsx / docx などをダブルクリックでこのビューアで開く**
+   - **インストール先を PATH に追加する**（コマンドプロンプトなどから `pptview`、`xlsx-viewer`、`docx-viewer` を実行できます）
+3. 完了後、.pptx・.xlsx・.docx をダブルクリックすると、それぞれのビューアで開きます。
 
-## 未対応・制限
-- アニメーション、画面切り替え、動画・音声、3D 効果、ワードアートの特殊効果
-- EMF/WMF 画像（古いファイルのクリップアートなど）
-- 文字の折り返し位置は、PowerPoint と完全には一致しないことがあります
-  （PowerPoint の行分割アルゴリズムは非公開のため）。
-- 表示には、PC にインストールされているフォントを使います。Windows では PowerPoint と同じフォントが使われます。
+- 管理者権限は不要です（既定は「自分だけにインストール」で、`%LOCALAPPDATA%\Programs\OfficeViewers` に入ります）。
+  インストーラーの最初の画面で「すべてのユーザー」を選ぶと `C:\Program Files\OfficeViewers` に入ります。
+- アンインストールは「設定 → アプリ」から行えます。PATH と関連付けも元に戻ります。
+- **Microsoft Office がインストール済みの PC で、Office を「常に使う」アプリとして選んでいる場合**は、
+  Windows の仕様により、インストーラーから既定のアプリを書き換えることはできません。その場合は次のどちらかを行ってください。
+  - ファイルを右クリック →「プログラムから開く」→「別のプログラムを選択」→ ビューアを選び、「常にこのアプリを使う」にチェックを入れる
+  - 「設定 → アプリ → 既定のアプリ」で「PPTX ビューア (pptview)」などを選び、拡張子ごとに設定する
+- インストールせずに使いたい場合は、`OfficeViewers-<バージョン>-windows-x64-portable.zip` を展開して EXE をそのまま実行してください。
 
 ## ビルド
+
+3 つのアプリは、それぞれ独立した Cargo プロジェクトです（最適化の設定がアプリごとに違うため、ワークスペースにはまとめていません）。
+
 ```
-cargo build --release                                     # 今の OS 向け
-cargo build --release --target x86_64-pc-windows-gnu      # Windows 向け（mingw-w64 が必要）
+cargo build --release --manifest-path pptview/Cargo.toml
+cargo build --release --manifest-path xlsx-viewer/Cargo.toml
+cargo build --release --manifest-path docx-viewer/Cargo.toml
+```
+
+Linux では docx-viewer に `libwebkit2gtk-4.1-dev libgtk-3-dev` が必要です。
+
+インストーラーは [Inno Setup 6](https://jrsoftware.org/isinfo.php) で作ります（`installer/OfficeViewers.iss`）。
+
+```
+iscc /DAppVersion=1.0.0 /DNumVersion=1.0.0.0 /DBinDir=C:\path\to\exes installer\OfficeViewers.iss
 ```
 
 ## 自動ビルド（GitHub Actions）
-- main への push とプルリクエスト：Windows 版をビルドし、Linux でサンプルを描画して動作確認します。
-  成果物は Actions の実行結果ページからダウンロードできます。
-- `v` で始まるタグ（例：`git tag v0.1.0 && git push origin v0.1.0`）を push すると、
-  `pptview-win64.zip` を添付した GitHub Release を自動で作ります。
+
+`.github/workflows/build.yml`
+
+- **push とプルリクエストのたびに**次を行います。
+  1. Windows 版の EXE 3 つとインストーラーをビルドする
+  2. インストーラーを実際にサイレントでインストールし、ファイル・PATH・関連付けを確認してから、アンインストール後に元に戻ったことを確認する（自分だけ／すべてのユーザーの両方）
+  3. Linux 版をビルドし、サンプルを PNG・HTML に変換して動作を確認する
+
+  成果物は、Actions の実行結果ページの「Artifacts」からダウンロードできます。
+- **`v` で始まるタグを push すると**、インストーラー・ポータブル zip・Linux 版を添付した GitHub Release を作ります。
+
+  ```
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+
+  Actions タブの「Run workflow」でタグ名（例：`v1.0.0`）を入力して実行しても、同じようにリリースを作れます。
+
+## 構成
+
+```
+pptview/        PPTX ビューア
+xlsx-viewer/    XLSX ビューア
+docx-viewer/    DOCX ビューア
+installer/      Inno Setup スクリプト、ファイルの種類のアイコン、インストーラーのテスト
+.github/        GitHub Actions
+```
+
+3 つのアプリは、もともと別々のリポジトリで開発していたものを、コミット履歴ごとこのリポジトリにまとめました。

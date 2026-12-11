@@ -1,3 +1,5 @@
+/dist/
+/out/
+/pkg/
+/samples/
 target/
-dist/*.exe
-dist/*.zip

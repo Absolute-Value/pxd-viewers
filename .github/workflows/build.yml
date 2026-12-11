@@ -1,69 +1,207 @@
+# Builds pptview / xlsx-viewer / docx-viewer and the Windows installer.
+# - Every push / pull request: build, smoke-test, and test the installer (install -> check -> uninstall).
+#   The files are kept as artifacts of the run (Actions tab -> the run -> Artifacts).
+# - Pushing a tag such as v1.0.0 (or running it by hand with a tag) also publishes a GitHub Release.
 name: build
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create (e.g. v1.0.0). Leave empty to only build."
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+      numeric: ${{ steps.v.outputs.numeric }}
+    steps:
+      - id: v
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG=""
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAG="${GITHUB_REF_NAME}"; fi
+          if [ -n "${INPUT_TAG}" ]; then TAG="${INPUT_TAG}"; fi
+          if [ -n "$TAG" ]; then
+            VERSION="${TAG#v}"
+          else
+            VERSION="dev-${GITHUB_SHA::7}"
+          fi
+          # x.y.z.w for the Windows version resource (digits only)
+          NUM=$(echo "${VERSION}" | grep -oE '^[0-9]+(\.[0-9]+){0,3}' || true)
+          NUM="${NUM:-0}"
+          while [ "$(echo "$NUM" | tr -cd . | wc -c)" -lt 3 ]; do NUM="$NUM.0"; done
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "numeric=$NUM" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG version=$VERSION numeric=$NUM"
+
   windows:
+    needs: version
     runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NUMVERSION: ${{ needs.version.outputs.numeric }}
     steps:
       - uses: actions/checkout@v7
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            pptview
+            xlsx-viewer
+            docx-viewer
+
       - name: Build
-        run: cargo build --release --locked
-      - name: Package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force pkg | Out-Null
-          Copy-Item target/release/pptview.exe, README.md, dist/sample.pptx pkg/
-          Compress-Archive -Path pkg/* -DestinationPath pptview-win64.zip -Force
+          foreach ($c in 'pptview', 'xlsx-viewer', 'docx-viewer') {
+            cargo build --release --locked --manifest-path "$c/Cargo.toml"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          New-Item -ItemType Directory -Force dist, out | Out-Null
+          Copy-Item pptview/target/release/pptview.exe, xlsx-viewer/target/release/xlsx-viewer.exe, docx-viewer/target/release/docx-viewer.exe dist/
+          Get-ChildItem dist | Format-Table Name, @{n='KB';e={[int]($_.Length/1KB)}}
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found" }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & $env:ISCC "/DAppVersion=$env:VERSION" "/DNumVersion=$env:NUMVERSION" "/DBinDir=$PWD\dist" "/DOutDir=$PWD\out" installer\OfficeViewers.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg/OfficeViewers | Out-Null
+          Copy-Item dist/*.exe, README.md pkg/OfficeViewers/
+          Compress-Archive -Path pkg/OfficeViewers -DestinationPath "out/OfficeViewers-$env:VERSION-windows-x64-portable.zip" -Force
+          Get-ChildItem out | Format-Table Name, @{n='KB';e={[int]($_.Length/1KB)}}
+
+      - name: Test installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force samples | Out-Null
+          Copy-Item pptview/dist/sample.pptx samples/sample.pptx
+          Copy-Item xlsx-viewer/testdata/sample.xlsx samples/sample.xlsx
+          Copy-Item docx-viewer/testdata/sample1.docx samples/sample.docx
+          $setup = (Get-ChildItem out/OfficeViewers-Setup-*.exe).FullName
+          pwsh installer/test-installer.ps1 -Setup $setup -Mode CurrentUser -SampleDir samples
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pwsh installer/test-installer.ps1 -Setup $setup -Mode AllUsers -SampleDir samples
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
       - uses: actions/upload-artifact@v7
         with:
-          name: pptview-win64
-          path: pptview-win64.zip
+          name: windows
+          path: out/*
 
-  linux-smoke-test:
-    runs-on: ubuntu-latest
+  linux:
+    needs: version
+    # 22.04: an older glibc, so the binaries also run on older distributions
+    runs-on: ubuntu-22.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            pptview
+            xlsx-viewer
+            docx-viewer
+
       - name: Build
-        run: cargo build --release --locked
-      - name: Render sample deck to PNG
         run: |
-          ./target/release/pptview dist/sample.pptx --png out --width 960
-          test "$(ls out/*.png | wc -l)" -ge 1
+          for c in pptview xlsx-viewer docx-viewer; do
+            cargo build --release --locked --manifest-path "$c/Cargo.toml"
+          done
+
+      - name: Smoke test
+        run: |
+          ./pptview/target/release/pptview pptview/dist/sample.pptx --png out-png --width 960
+          test "$(ls out-png/*.png | wc -l)" -ge 1
+          for f in docx-viewer/testdata/*.docx; do
+            ./docx-viewer/target/release/docx-viewer --html "/tmp/$(basename "$f").html" "$f"
+            test -s "/tmp/$(basename "$f").html"
+          done
+
+      - name: Package
+        run: |
+          mkdir -p out pkg/OfficeViewers
+          cp pptview/target/release/pptview xlsx-viewer/target/release/xlsx-viewer docx-viewer/target/release/docx-viewer README.md pkg/OfficeViewers/
+          tar -C pkg -czf "out/OfficeViewers-${VERSION}-linux-x64.tar.gz" OfficeViewers
+          ls -la out pkg/OfficeViewers
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: out/*
       - uses: actions/upload-artifact@v7
         with:
           name: sample-render
-          path: out/
+          path: out-png/
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux-smoke-test]
+    needs: [version, windows, linux]
+    if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: pptview-win64
+          pattern: "{windows,linux}"
+          merge-multiple: true
+          path: out
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" pptview-win64.zip \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "pptview ${GITHUB_REF_NAME}" \
+          ls -la out
+          cat > notes.md <<'EOF'
+          軽量な Office ファイルビューア 3 点セット（閲覧専用）です。
+
+          | ファイル | 内容 |
+          |---|---|
+          | `OfficeViewers-Setup-*.exe` | **Windows インストーラー（おすすめ）**。pptview / xlsx-viewer / docx-viewer をまとめてインストールし、PATH への追加と .pptx / .xlsx / .docx の関連付けを行います。管理者権限は不要です |
+          | `OfficeViewers-*-windows-x64-portable.zip` | Windows 版の EXE 3 つ（インストール不要） |
+          | `OfficeViewers-*-linux-x64.tar.gz` | Linux 版（docx-viewer は libwebkit2gtk-4.1 が必要） |
+          EOF
+          gh release create "$TAG" out/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Office Viewers $TAG" \
+            --notes-file notes.md \
             --generate-notes
