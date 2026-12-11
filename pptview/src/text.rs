@@ -153,7 +153,7 @@ impl TextEngine {
             "Consolas" => &["Liberation Mono", "DejaVu Sans Mono"],
             "游ゴシック" | "游ゴシック Light" | "Yu Gothic" | "Yu Gothic Light" | "Yu Gothic UI" | "メイリオ"
             | "Meiryo" | "Meiryo UI" | "ＭＳ Ｐゴシック" | "MS PGothic" | "ＭＳ ゴシック" | "MS Gothic"
-            | "游ゴシック Medium" | "BIZ UDPゴシック" | "BIZ UDゴシック" | "ヒラギノ角ゴ ProN W3" => {
+            | "游ゴシック Medium" | "BIZ UDPゴシック" | "BIZ UDゴシック" | "ヒラギノ角ゴ ProN W3" | "BIZ UDPGothic" => {
                 &["Yu Gothic", "Meiryo", "MS PGothic", "IPAPGothic", "IPAGothic", "Noto Sans CJK JP"]
             }
             "游明朝" | "Yu Mincho" | "ＭＳ Ｐ明朝" | "MS PMincho" | "ＭＳ 明朝" | "MS Mincho" => {
@@ -304,6 +304,32 @@ impl TextEngine {
             self.draw_para(p, l_ins + x_shift, y0 + py, full, pm);
         }
         (total_h + t_ins + b_ins) * EMU_PER_PT
+    }
+
+    /// UI text (toolbar, start screen; docs/design.md): BIZ UDPGothic for Latin and Japanese.
+    /// Same coordinates as `simple_text`. Only measures when `pm` is None. Returns width in pt.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ui_text(&mut self, t: &str, size: f32, bold: bool, color: Rgba, x: f32, y: f32, ha: f32, xf: Transform, pm: Option<&mut Pixmap>) -> f32 {
+        let fam = self.resolve_family("BIZ UDPGothic");
+        let st = RunStyle {
+            size,
+            bold,
+            italic: false,
+            underline: false,
+            strike: false,
+            color,
+            latin: fam.clone(),
+            ea: fam,
+            baseline: 0.0,
+            caps: false,
+            spc: 0.0,
+            highlight: None,
+        };
+        let w = self.measure_string(t, &st);
+        if let Some(pm) = pm {
+            self.draw_string(t, &st, x - w * ha, y + size * 0.35, xf.pre_scale(EMU_PER_PT, EMU_PER_PT), pm);
+        }
+        w
     }
 
     /// Draw a single line of text. (x, y) in pt within `xf` scaled by EMU_PER_PT; `ha` 0=left,

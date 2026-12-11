@@ -24,10 +24,69 @@ const GRID: Color32 = Color32::from_rgb(212, 212, 212);
 const HDR_BG: Color32 = Color32::from_rgb(245, 245, 245);
 const HDR_LINE: Color32 = Color32::from_rgb(200, 200, 200);
 const HDR_SEL: Color32 = Color32::from_rgb(210, 210, 210);
-const SEL: Color32 = Color32::from_rgb(16, 124, 65);
+// docs/design.md
+const PAPER: Color32 = Color32::WHITE;
+const INK: Color32 = Color32::from_rgb(0x22, 0x30, 0x3C);
+const MUTED: Color32 = Color32::from_rgb(0x5B, 0x68, 0x73);
+const RULE: Color32 = Color32::from_rgb(0xC3, 0xCB, 0xD2);
+const HOVER: Color32 = Color32::from_rgb(0xEE, 0xF1, 0xF3);
+const PRESSED: Color32 = Color32::from_rgb(0xE2, 0xE7, 0xEB);
+const ACCENT: Color32 = Color32::from_rgb(0x2E, 0x8B, 0x6E);
+const ACCENT_LIGHT: Color32 = Color32::from_rgb(0xD8, 0xEC, 0xE5);
+const ERROR: Color32 = Color32::from_rgb(0xA3, 0x3A, 0x2B);
+const SEL: Color32 = ACCENT;
 const EXTRA_ROWS: u32 = 300;
 const AUTHOR: &str = "Absolute-Value";
 const URL: &str = "https://github.com/Absolute-Value/pxd-viewers";
+
+/// Bold UI typeface (BIZ UDPGothic Bold when installed).
+fn bold() -> FontFamily {
+    FontFamily::Name(fonts::UI_BOLD.into())
+}
+
+/// Colours, shapes and type sizes from docs/design.md.
+fn apply_theme(ctx: &egui::Context) {
+    let mut v = egui::Visuals::light();
+    v.override_text_color = Some(INK);
+    v.panel_fill = PAPER;
+    v.window_fill = PAPER;
+    v.extreme_bg_color = PAPER;
+    v.faint_bg_color = HOVER;
+    v.hyperlink_color = MUTED;
+    v.selection.bg_fill = ACCENT_LIGHT;
+    v.selection.stroke = Stroke::new(1.0, INK);
+    for (w, fill) in [
+        (&mut v.widgets.inactive, PAPER),
+        (&mut v.widgets.hovered, HOVER),
+        (&mut v.widgets.active, PRESSED),
+        (&mut v.widgets.open, HOVER),
+    ] {
+        w.bg_fill = fill;
+        w.weak_bg_fill = fill;
+        w.bg_stroke = Stroke::new(1.0, RULE);
+        w.fg_stroke = Stroke::new(1.0, INK);
+        w.corner_radius = egui::CornerRadius::same(4);
+        w.expansion = 0.0;
+    }
+    // keyboard focus: accent ring
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0, RULE);
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, RULE); // panel borders, separators
+    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, INK);
+    v.widgets.noninteractive.bg_fill = PAPER;
+    v.widgets.noninteractive.weak_bg_fill = PAPER;
+    ctx.set_visuals(v);
+    ctx.style_mut(|s| {
+        use egui::TextStyle;
+        s.text_styles.insert(TextStyle::Body, FontId::new(13.0, FontFamily::Proportional));
+        s.text_styles.insert(TextStyle::Button, FontId::new(13.0, FontFamily::Proportional));
+        s.text_styles.insert(TextStyle::Small, FontId::new(12.0, FontFamily::Proportional));
+        s.text_styles.insert(TextStyle::Heading, FontId::new(22.0, bold()));
+        s.spacing.button_padding = egui::vec2(10.0, 4.0);
+        s.spacing.interact_size.y = 26.0;
+        s.spacing.item_spacing = egui::vec2(6.0, 4.0);
+        s.visuals.selection.stroke = Stroke::new(2.0, ACCENT);
+    });
+}
 
 /// Version shown to users: the release version when built by CI, else the crate version.
 fn version() -> &'static str {
@@ -40,7 +99,7 @@ fn main() {
     let ctx = egui::Context::default();
     let mut app = App::new();
     app.fonts.apply(&ctx);
-    ctx.set_visuals(egui::Visuals::light());
+    apply_theme(&ctx);
     if let Some(p) = path {
         app.open(p);
     }
@@ -155,6 +214,8 @@ struct App {
     sel: (u32, u32),
     scroll_to: Option<Vec2>,
     textures: HashMap<String, egui::TextureHandle>,
+    /// last title sent to the window
+    title: String,
 }
 
 struct TextDraw {
@@ -186,6 +247,7 @@ impl App {
             sel: (0, 0),
             scroll_to: None,
             textures: HashMap::new(),
+            title: String::new(),
         }
     }
 
@@ -277,94 +339,152 @@ impl window::App for App {
             return;
         }
 
-        egui::TopBottomPanel::top("top").show(ctx, |ui| self.top_bar(ui));
-        if self.wb.is_some() {
-            egui::TopBottomPanel::bottom("tabs").show(ctx, |ui| self.tabs(ui));
+        // window title: "file - xlsx-viewer"
+        let title = match &self.path {
+            Some(p) => format!("{} - xlsx-viewer", p.file_name().map(|s| s.to_string_lossy()).unwrap_or_default()),
+            None => "xlsx-viewer".into(),
+        };
+        if title != self.title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.title = title;
         }
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(Color32::WHITE))
-            .show(ctx, |ui| {
-                if self.wb.is_none() {
-                    let msg = match &self.error {
-                        Some(e) => format!("エラー: {e}"),
-                        None => "xlsx ファイルをここにドラッグ＆ドロップ、または「開く」をクリック".into(),
-                    };
-                    ui.vertical_centered(|ui| {
-                        ui.add_space((ui.available_height() / 2.0 - 70.0).max(0.0));
-                        ui.label(egui::RichText::new(format!("xlsx-viewer {}", version())).size(22.0).strong());
-                        ui.add_space(8.0);
-                        ui.label(msg);
-                        ui.add_space(24.0);
-                        ui.label(format!("PXD Viewers  ©  {AUTHOR}"));
-                        ui.hyperlink(URL);
-                        ui.label(egui::RichText::new("License: CC BY-ND 4.0").small().weak());
-                    });
-                    return;
-                }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::O)) {
+            self.pick_file();
+        }
+
+        egui::TopBottomPanel::top("top")
+            .exact_height(36.0)
+            .frame(egui::Frame::NONE.fill(PAPER).inner_margin(egui::Margin { left: 0, right: 10, top: 0, bottom: 0 }))
+            .show(ctx, |ui| self.top_bar(ui));
+        if self.wb.is_some() {
+            egui::TopBottomPanel::top("formula")
+                .exact_height(28.0)
+                .frame(egui::Frame::NONE.fill(PAPER).inner_margin(egui::Margin::symmetric(10, 0)))
+                .show(ctx, |ui| self.formula_bar(ui));
+            egui::TopBottomPanel::bottom("tabs")
+                .exact_height(30.0)
+                .frame(egui::Frame::NONE.fill(PAPER).inner_margin(egui::Margin::symmetric(8, 0)))
+                .show(ctx, |ui| self.tabs(ui));
+        }
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(PAPER)).show(ctx, |ui| {
+            if self.wb.is_none() {
+                self.empty_state(ui);
+            } else {
                 self.grid(ui);
-            });
+            }
+            // a file is being dragged over the window
+            if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
+                ui.painter().rect_stroke(ui.max_rect().shrink(1.5), 0.0, Stroke::new(3.0, ACCENT), egui::StrokeKind::Inside);
+            }
+        });
     }
 }
 
 impl App {
+    fn pick_file(&mut self) {
+        if let Some(p) = rfd::FileDialog::new().add_filter("Excel", &["xlsx", "xlsm", "xltx", "xltm"]).pick_file() {
+            self.open(p);
+        }
+    }
+
+    /// Toolbar (docs/design.md): [strip X] file name ... － 100% ＋ | 100% | ファイルを開く | © author
     fn top_bar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if ui.button("📂 開く").clicked() {
-                if let Some(p) = rfd::FileDialog::new()
-                    .add_filter("Excel", &["xlsx", "xlsm", "xltx", "xltm"])
-                    .pick_file()
-                {
-                    self.open(p);
-                }
-            }
+        let r = ui.max_rect();
+        ui.painter().rect_filled(Rect::from_min_size(r.min, egui::vec2(4.0, r.height())), 0.0, ACCENT);
+        ui.horizontal_centered(|ui| {
+            ui.add_space(16.0);
+            ui.label(egui::RichText::new("X").size(15.0).color(ACCENT).family(bold()));
+            ui.add_space(4.0);
             if let Some(p) = &self.path {
-                ui.label(p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
+                let name = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                ui.add(egui::Label::new(egui::RichText::new(name).family(bold())).truncate());
             }
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                ui.hyperlink_to(format!("© {AUTHOR}"), URL).on_hover_text(format!("PXD Viewers {}\n{URL}\nLicense: CC BY-ND 4.0", version()));
-                ui.separator();
-                if let Some(wb) = &self.wb {
-                    let sz = wb.loaded.get(self.sheet).and_then(|s| s.as_ref()).map(|s| s.zoom).unwrap_or(1.0);
-                    let pct = (sz * self.user_zoom * 100.0).round();
-                    if ui.button("＋").clicked() {
-                        self.user_zoom = (self.user_zoom * 1.1).min(4.0);
-                    }
-                    ui.label(format!("{pct}%"));
-                    if ui.button("－").clicked() {
-                        self.user_zoom = (self.user_zoom / 1.1).max(0.1);
-                    }
-                    if ui.button("等倍").on_hover_text("100%で表示").clicked() {
-                        self.user_zoom = 1.0 / sz;
-                    }
+                ui.hyperlink_to(egui::RichText::new(format!("© {AUTHOR}")).size(12.0).color(MUTED), URL)
+                    .on_hover_text(format!("PXD Viewers {}\n{URL}\nライセンス: CC BY-ND 4.0", version()));
+                if ui.button("ファイルを開く").on_hover_text("ファイルを開く (Ctrl+O)").clicked() {
+                    self.pick_file();
+                }
+                let Some(wb) = &self.wb else { return };
+                let sz = wb.loaded.get(self.sheet).and_then(|s| s.as_ref()).map(|s| s.zoom).unwrap_or(1.0);
+                let pct = (sz * self.user_zoom * 100.0).round();
+                if ui.button("100%").on_hover_text("100% で表示").clicked() {
+                    self.user_zoom = 1.0 / sz;
+                }
+                ui.add_space(4.0);
+                if ui.button("＋").on_hover_text("拡大 (Ctrl+ホイール)").clicked() {
+                    self.user_zoom = (self.user_zoom * 1.1).min(4.0);
+                }
+                ui.add_sized([44.0, 20.0], egui::Label::new(egui::RichText::new(format!("{pct}%")).color(MUTED)));
+                if ui.button("－").on_hover_text("縮小 (Ctrl+ホイール)").clicked() {
+                    self.user_zoom = (self.user_zoom / 1.1).max(0.1);
                 }
             });
         });
-        if let Some(wb) = &self.wb {
-            if let Some(sh) = wb.loaded.get(self.sheet).and_then(|s| s.as_ref()) {
-                ui.horizontal(|ui| {
-                    let (r, c) = self.sel;
-                    ui.add_sized([70.0, 18.0], egui::Label::new(format!("{}{}", xlsx::col_name(c), r + 1)));
-                    ui.separator();
-                    let content = match sh.cell(r, c) {
-                        Some(cell) => match (&cell.formula, &cell.value) {
-                            (Some(f), _) => format!("={f}"),
-                            (None, Value::Number(n)) => numfmt::general(*n, 17),
-                            (None, Value::Str(s)) => s.clone(),
-                            (None, Value::Rich(r)) => r.iter().map(|x| x.text.as_str()).collect(),
-                            (None, Value::Bool(b)) => if *b { "TRUE".into() } else { "FALSE".into() },
-                            (None, Value::Error(e)) => e.clone(),
-                            (None, Value::Empty) => String::new(),
-                        },
-                        None => String::new(),
-                    };
-                    let mut s = content;
-                    ui.add(egui::TextEdit::singleline(&mut s).desired_width(f32::INFINITY).interactive(true));
-                    if sh.has_drawings {
-                        ui.label("（一部のオブジェクト（SmartArt・OLEなど）は非表示）");
-                    }
-                });
+    }
+
+    /// Cell address and the selected cell's value or formula.
+    fn formula_bar(&mut self, ui: &mut egui::Ui) {
+        let Some(sh) = self.wb.as_ref().and_then(|wb| wb.loaded.get(self.sheet)).and_then(|s| s.as_ref()) else { return };
+        ui.horizontal_centered(|ui| {
+            let (r, c) = self.sel;
+            ui.add_sized([56.0, 20.0], egui::Label::new(egui::RichText::new(format!("{}{}", xlsx::col_name(c), r + 1)).color(MUTED)));
+            ui.separator();
+            let content = match sh.cell(r, c) {
+                Some(cell) => match (&cell.formula, &cell.value) {
+                    (Some(f), _) => format!("={f}"),
+                    (None, Value::Number(n)) => numfmt::general(*n, 17),
+                    (None, Value::Str(s)) => s.clone(),
+                    (None, Value::Rich(r)) => r.iter().map(|x| x.text.as_str()).collect(),
+                    (None, Value::Bool(b)) => if *b { "TRUE".into() } else { "FALSE".into() },
+                    (None, Value::Error(e)) => e.clone(),
+                    (None, Value::Empty) => String::new(),
+                },
+                None => String::new(),
+            };
+            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                if sh.has_drawings {
+                    ui.label(egui::RichText::new("SmartArt・OLE などのオブジェクトは表示していません").size(12.0).color(MUTED));
+                }
+                let mut s = content;
+                ui.add(egui::TextEdit::singleline(&mut s).desired_width(f32::INFINITY).frame(false));
+            });
+        });
+    }
+
+    /// No file: what to do next, the open button, and the credit.
+    fn empty_state(&mut self, ui: &mut egui::Ui) {
+        ui.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() / 2.0 - 160.0).max(16.0));
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(64.0, 64.0), Sense::hover());
+            ui.painter().rect_filled(rect, 12.0, ACCENT);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "X", FontId::new(34.0, bold()), Color32::WHITE);
+            ui.add_space(18.0);
+            let mut job = LayoutJob::default();
+            job.append("xlsx-viewer ", 0.0, TextFormat { font_id: FontId::new(22.0, bold()), color: INK, ..Default::default() });
+            job.append(version(), 0.0, TextFormat { font_id: FontId::new(13.0, FontFamily::Proportional), color: MUTED, valign: Align::BOTTOM, ..Default::default() });
+            ui.label(job);
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new(".xlsx ファイルをここにドロップするか、「ファイルを開く」を押してください。").size(14.0));
+            if let Some(e) = &self.error {
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new(format!("開けませんでした: {e}")).size(14.0).color(ERROR));
             }
-        }
+            ui.add_space(20.0);
+            let open = egui::Button::new(egui::RichText::new("ファイルを開く").color(Color32::WHITE).family(bold()))
+                .fill(ACCENT)
+                .stroke(Stroke::NONE)
+                .min_size(egui::vec2(0.0, 34.0));
+            ui.spacing_mut().button_padding.x = 18.0;
+            if ui.add(open).on_hover_text("ファイルを開く (Ctrl+O)").clicked() {
+                self.pick_file();
+            }
+            ui.add_space(40.0);
+            ui.spacing_mut().item_spacing.y = 7.0;
+            ui.label(egui::RichText::new(format!("PXD Viewers © {AUTHOR}")).size(12.0).color(MUTED));
+            ui.hyperlink_to(egui::RichText::new(URL).size(12.0).color(MUTED).underline(), URL);
+            ui.label(egui::RichText::new("ライセンス: CC BY-ND 4.0").size(12.0).color(MUTED));
+        });
     }
 
     fn tabs(&mut self, ui: &mut egui::Ui) {
@@ -379,7 +499,7 @@ impl App {
                     let sel = i == self.sheet;
                     let mut text = egui::RichText::new(&s.name);
                     if sel {
-                        text = text.strong().color(SEL);
+                        text = text.family(bold());
                     }
                     let resp = ui.selectable_label(sel, text);
                     if let Some(tc) = wb.loaded.get(i).and_then(|s| s.as_ref()).and_then(|s| s.tab_color.clone()) {

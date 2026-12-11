@@ -1,5 +1,9 @@
 //! Window: winit + softbuffer (CPU rendering, no GPU required).
+//!
+//! Windowed: toolbar on top, the slide on the desk colour (docs/design.md).
+//! Full screen: the slide on black, no toolbar, as in a presentation.
 
+use crate::chrome::{self, Action, Hit, Screen, BAR_H};
 use crate::render::{Presentation, Renderer};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
@@ -7,8 +11,11 @@ use std::rc::Rc;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::keyboard::{Key, NamedKey};
-use winit::window::{Fullscreen, Window, WindowId};
+use winit::keyboard::{Key, ModifiersState, NamedKey};
+use winit::window::{Cursor, CursorIcon, Fullscreen, Window, WindowId};
+
+/// Slide rendering cache: (slide index, window w, h, full screen, pixels of the area below the toolbar)
+type Cache = (usize, u32, u32, bool, Vec<u32>);
 
 struct App {
     path: Option<PathBuf>,
@@ -18,9 +25,26 @@ struct App {
     idx: usize,
     window: Option<Rc<Window>>,
     surface: Option<softbuffer::Surface<Rc<Window>, Rc<Window>>>,
-    cache: Option<(usize, u32, u32, Vec<u32>)>,
-    /// show the start / about screen (F1) instead of the slide
+    cache: Option<Cache>,
+    /// show the about screen (F1) instead of the slide
     about: bool,
+    /// clickable areas of the last frame, logical px
+    hits: Vec<Hit>,
+    hover: Option<Action>,
+    cursor: (f32, f32),
+    modifiers: ModifiersState,
+}
+
+fn blit_rgba(frame: &mut [u32], fw: u32, pm: &tiny_skia::Pixmap, ox: u32, oy: u32) {
+    let data = pm.data();
+    let fh = frame.len() as u32 / fw.max(1);
+    for y in 0..pm.height().min(fh.saturating_sub(oy)) {
+        for x in 0..pm.width().min(fw.saturating_sub(ox)) {
+            let i = ((y * pm.width() + x) * 4) as usize;
+            let (r, g, b) = (data[i] as u32, data[i + 1] as u32, data[i + 2] as u32);
+            frame[((y + oy) * fw + x + ox) as usize] = (r << 16) | (g << 8) | b;
+        }
+    }
 }
 
 impl App {
@@ -38,22 +62,50 @@ impl App {
         self.path = Some(p);
         self.idx = 0;
         self.cache = None;
+        self.about = false;
         self.update_title();
+        self.request_redraw();
+    }
+
+    fn pick_file(&mut self) {
+        if let Some(p) = rfd::FileDialog::new().add_filter("PowerPoint", &["pptx", "pptm", "ppsx", "ppsm", "potx"]).pick_file() {
+            self.load(p);
+        }
     }
 
     fn count(&self) -> usize {
         self.pres.as_ref().map(|p| p.slides.len()).unwrap_or(0)
     }
 
+    fn file_name(&self) -> String {
+        self.path.as_ref().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+    }
+
+    /// "file - pptview", the same form as the other viewers
     fn update_title(&self) {
         if let Some(w) = &self.window {
-            let name = self.path.as_ref().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "pptview".into());
-            let t = match (&self.error, self.count()) {
-                (Some(e), _) => format!("{name} - エラー: {e}"),
-                (_, 0) => format!("{name} - pptview (.pptx をドロップしてください)"),
-                (_, n) => format!("{name} - {}/{} - pptview", self.idx + 1, n),
-            };
-            w.set_title(&t);
+            let name = self.file_name();
+            w.set_title(&if name.is_empty() { "pptview".to_string() } else { format!("{name} - pptview") });
+        }
+    }
+
+    fn request_redraw(&self) {
+        if let Some(w) = &self.window {
+            w.request_redraw();
+        }
+    }
+
+    fn fullscreen(&self) -> bool {
+        self.window.as_ref().is_some_and(|w| w.fullscreen().is_some())
+    }
+
+    fn toggle_fullscreen(&mut self) {
+        if let Some(w) = &self.window {
+            if w.fullscreen().is_some() {
+                w.set_fullscreen(None)
+            } else {
+                w.set_fullscreen(Some(Fullscreen::Borderless(None)))
+            }
         }
     }
 
@@ -65,25 +117,49 @@ impl App {
         let ni = (self.idx as isize + i).clamp(0, n - 1) as usize;
         if ni != self.idx {
             self.idx = ni;
-            self.update_title();
-            if let Some(w) = &self.window {
-                w.request_redraw();
-            }
+            self.request_redraw();
         }
     }
 
     fn goto(&mut self, i: usize) {
         if self.count() > 0 {
             self.idx = i.min(self.count() - 1);
-            self.update_title();
-            if let Some(w) = &self.window {
-                w.request_redraw();
+            self.request_redraw();
+        }
+    }
+
+    fn act(&mut self, a: Action) {
+        match a {
+            Action::Open => self.pick_file(),
+            Action::Prev => self.go(-1),
+            Action::Next => self.go(1),
+            Action::Fullscreen => self.toggle_fullscreen(),
+            Action::Link => chrome::open_url(),
+            Action::Close => {
+                self.about = false;
+                self.request_redraw();
             }
+        }
+    }
+
+    fn hit_at(&self, x: f32, y: f32) -> Option<Action> {
+        self.hits.iter().find(|h| h.contains(x, y)).map(|h| h.action)
+    }
+
+    fn set_hover(&mut self, a: Option<Action>) {
+        if a != self.hover {
+            self.hover = a;
+            if let Some(w) = &self.window {
+                w.set_cursor(Cursor::Icon(if a.is_some() { CursorIcon::Pointer } else { CursorIcon::Default }));
+            }
+            self.request_redraw();
         }
     }
 
     fn redraw(&mut self) {
         let n_slides = self.count();
+        let full = self.fullscreen();
+        let name = self.file_name();
         let (Some(window), Some(surface)) = (&self.window, &mut self.surface) else { return };
         let size = window.inner_size();
         let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else { return };
@@ -91,44 +167,58 @@ impl App {
             return;
         }
         let (ww, wh) = (size.width, size.height);
+        let s = window.scale_factor() as f32;
+        let (lw, lh) = (ww as f32 / s, wh as f32 / s);
+        // toolbar height in device pixels (none in full screen)
+        let bar = if full { 0 } else { ((BAR_H * s).round() as u32).min(wh) };
+        let body_h = wh - bar;
+        let mut hits = Vec::new();
+        let mut frame = vec![0u32; (ww * wh) as usize];
+
         if self.about || n_slides == 0 {
-            let scale = window.scale_factor() as f32;
-            let frame = info_screen(&mut self.renderer, ww, wh, scale, self.error.as_deref(), n_slides > 0);
-            if let Ok(mut buf) = surface.buffer_mut() {
-                buf.copy_from_slice(&frame);
-                let _ = buf.present();
+            if let Some(mut pm) = tiny_skia::Pixmap::new(ww, body_h.max(1)) {
+                let what = if self.about { Screen::About } else { Screen::Start { error: self.error.as_deref() } };
+                hits.extend(chrome::screen(&mut self.renderer, &mut pm, s, bar as f32 / s, lw, lh - bar as f32 / s, what, self.hover));
+                blit_rgba(&mut frame, ww, &pm, 0, bar);
             }
-            return;
-        }
-        let valid = matches!(&self.cache, Some((i, cw, ch, _)) if *i == self.idx && *cw == ww && *ch == wh);
-        if !valid {
-            let mut frame = vec![0x0020_2020u32; (ww * wh) as usize];
-            if let Some(pres) = &self.pres {
-                if !pres.slides.is_empty() {
-                    // fit slide in window (letterbox)
+        } else {
+            let valid = matches!(&self.cache, Some((i, cw, ch, f, _)) if *i == self.idx && *cw == ww && *ch == wh && *f == full);
+            if !valid {
+                let bg = if full { 0x0000_0000 } else { chrome::DESK };
+                let mut body = vec![bg; (ww * body_h) as usize];
+                if let Some(pres) = &self.pres {
+                    // fit the slide (letterbox), with a margin on the desk when windowed
+                    let m = if full { 0.0 } else { (16.0 * s).round() };
+                    let (aw, ah) = ((ww as f32 - 2.0 * m).max(1.0), (body_h as f32 - 2.0 * m).max(1.0));
                     let ar = pres.cx / pres.cy;
-                    let (mut sw, mut sh) = (ww as f32, ww as f32 / ar);
-                    if sh > wh as f32 {
-                        sh = wh as f32;
+                    let (mut sw, mut sh) = (aw, aw / ar);
+                    if sh > ah {
+                        sh = ah;
                         sw = sh * ar;
                     }
+                    let _ = sh;
                     let pm = self.renderer.render(pres, self.idx, sw.round().max(1.0) as u32);
                     let ox = ((ww as f32 - pm.width() as f32) / 2.0).max(0.0) as u32;
-                    let oy = ((wh as f32 - pm.height() as f32) / 2.0).max(0.0) as u32;
-                    let data = pm.data();
-                    for y in 0..pm.height().min(wh - oy) {
-                        for x in 0..pm.width().min(ww - ox) {
-                            let i = ((y * pm.width() + x) * 4) as usize;
-                            let (r, g, b) = (data[i] as u32, data[i + 1] as u32, data[i + 2] as u32);
-                            frame[((y + oy) * ww + x + ox) as usize] = (r << 16) | (g << 8) | b;
-                        }
-                    }
+                    let oy = ((body_h as f32 - pm.height() as f32) / 2.0).max(0.0) as u32;
+                    blit_rgba(&mut body, ww, &pm, ox, oy);
                 }
+                self.cache = Some((self.idx, ww, wh, full, body));
             }
-            self.cache = Some((self.idx, ww, wh, frame));
+            if let Some((_, _, _, _, body)) = &self.cache {
+                frame[(bar * ww) as usize..].copy_from_slice(body);
+            }
         }
-        if let (Ok(mut buf), Some((_, _, _, frame))) = (surface.buffer_mut(), &self.cache) {
-            buf.copy_from_slice(frame);
+
+        if bar > 0 {
+            if let Some(mut pm) = tiny_skia::Pixmap::new(ww, bar) {
+                let page = (n_slides > 0).then_some((self.idx, n_slides));
+                hits.extend(chrome::toolbar(&mut self.renderer, &mut pm, s, lw, &name, page, self.hover));
+                blit_rgba(&mut frame, ww, &pm, 0, 0);
+            }
+        }
+        self.hits = hits;
+        if let Ok(mut buf) = surface.buffer_mut() {
+            buf.copy_from_slice(&frame);
             let _ = buf.present();
         }
     }
@@ -139,7 +229,7 @@ impl ApplicationHandler for App {
         if self.window.is_some() {
             return;
         }
-        let attrs = Window::default_attributes().with_title("pptview").with_inner_size(winit::dpi::LogicalSize::new(1280.0, 760.0));
+        let attrs = Window::default_attributes().with_title("pptview").with_inner_size(winit::dpi::LogicalSize::new(1280.0, 800.0));
         // the icon embedded in the exe by build.rs
         #[cfg(windows)]
         let attrs = {
@@ -158,28 +248,35 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::RedrawRequested => self.redraw(),
-            WindowEvent::Resized(_) => {
-                if let Some(w) = &self.window {
-                    w.request_redraw();
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.request_redraw(),
+            WindowEvent::DroppedFile(p) => self.load(p),
+            WindowEvent::ModifiersChanged(m) => self.modifiers = m.state(),
+            WindowEvent::CursorMoved { position, .. } => {
+                let s = self.window.as_ref().map_or(1.0, |w| w.scale_factor()) as f32;
+                self.cursor = (position.x as f32 / s, position.y as f32 / s);
+                let h = self.hit_at(self.cursor.0, self.cursor.1);
+                self.set_hover(h);
+            }
+            WindowEvent::CursorLeft { .. } => self.set_hover(None),
+            WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
+                let (x, y) = self.cursor;
+                if button == MouseButton::Left {
+                    if let Some(a) = self.hit_at(x, y) {
+                        self.act(a);
+                        return;
+                    }
+                }
+                // clicks on the toolbar or the start / about screen do nothing else
+                let on_bar = !self.fullscreen() && y < BAR_H;
+                if on_bar || self.about || self.count() == 0 {
+                    return;
+                }
+                match button {
+                    MouseButton::Left => self.go(1),
+                    MouseButton::Right => self.go(-1),
+                    _ => {}
                 }
             }
-            WindowEvent::DroppedFile(p) => {
-                self.load(p);
-                if let Some(w) = &self.window {
-                    w.request_redraw();
-                }
-            }
-            WindowEvent::MouseInput { state: ElementState::Pressed, .. } if self.about => {
-                self.about = false;
-                if let Some(w) = &self.window {
-                    w.request_redraw();
-                }
-            }
-            WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => match button {
-                MouseButton::Left => self.go(1),
-                MouseButton::Right => self.go(-1),
-                _ => {}
-            },
             WindowEvent::MouseWheel { delta, .. } => {
                 let d = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y,
@@ -192,38 +289,22 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => match event.logical_key {
+                Key::Character(ref c) if self.modifiers.control_key() && c.as_str().eq_ignore_ascii_case("o") => self.pick_file(),
                 Key::Named(NamedKey::ArrowRight | NamedKey::ArrowDown | NamedKey::PageDown | NamedKey::Space | NamedKey::Enter) => self.go(1),
                 Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowUp | NamedKey::PageUp | NamedKey::Backspace) => self.go(-1),
                 Key::Named(NamedKey::Home) => self.goto(0),
                 Key::Named(NamedKey::End) => self.goto(usize::MAX),
-                Key::Named(NamedKey::F5 | NamedKey::F11) => {
-                    if let Some(w) = &self.window {
-                        if w.fullscreen().is_some() {
-                            w.set_fullscreen(None)
-                        } else {
-                            w.set_fullscreen(Some(Fullscreen::Borderless(None)))
-                        }
-                    }
-                }
+                Key::Named(NamedKey::F5 | NamedKey::F11) => self.toggle_fullscreen(),
                 Key::Named(NamedKey::F1) => {
                     self.about = !self.about;
-                    if let Some(w) = &self.window {
-                        w.request_redraw();
-                    }
+                    self.request_redraw();
                 }
-                Key::Named(NamedKey::Escape) if self.about => {
-                    self.about = false;
-                    if let Some(w) = &self.window {
-                        w.request_redraw();
-                    }
-                }
+                Key::Named(NamedKey::Escape) if self.about => self.act(Action::Close),
                 Key::Named(NamedKey::Escape) => {
-                    if let Some(w) = &self.window {
-                        if w.fullscreen().is_some() {
-                            w.set_fullscreen(None);
-                        } else {
-                            el.exit();
-                        }
+                    if self.fullscreen() {
+                        self.toggle_fullscreen();
+                    } else {
+                        el.exit();
                     }
                 }
                 Key::Character(ref c) if c.as_str() == "n" => self.go(1),
@@ -237,58 +318,23 @@ impl ApplicationHandler for App {
 
 pub fn run(path: Option<PathBuf>) {
     let event_loop = EventLoop::new().expect("event loop");
-    let mut app = App { path: None, pres: None, error: None, renderer: Renderer::new(), idx: 0, window: None, surface: None, cache: None, about: false };
+    let mut app = App {
+        path: None,
+        pres: None,
+        error: None,
+        renderer: Renderer::new(),
+        idx: 0,
+        window: None,
+        surface: None,
+        cache: None,
+        about: false,
+        hits: Vec::new(),
+        hover: None,
+        cursor: (0.0, 0.0),
+        modifiers: ModifiersState::empty(),
+    };
     if let Some(p) = path {
         app.load(p);
     }
     let _ = event_loop.run_app(&mut app);
-}
-
-pub const AUTHOR: &str = "Absolute-Value";
-pub const URL: &str = "https://github.com/Absolute-Value/pxd-viewers";
-
-/// Version shown to users: the release version when built by CI, else the crate version.
-pub fn version() -> &'static str {
-    option_env!("PXD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
-}
-
-/// Start screen (no file) / about screen (F1): what to do, the keys, author and URL.
-fn info_screen(r: &mut Renderer, w: u32, h: u32, scale: f32, error: Option<&str>, has_slides: bool) -> Vec<u32> {
-    use crate::color::Rgba;
-    use crate::text::EMU_PER_PT;
-    use tiny_skia::{Color, Pixmap, Transform};
-    let Some(mut pm) = Pixmap::new(w, h) else { return vec![0x0020_2020; (w * h) as usize] };
-    pm.fill(Color::from_rgba8(0x20, 0x20, 0x20, 0xff));
-    // simple_text works in pt and scales by EMU_PER_PT; undo that so 1 pt = 1 px * scale
-    let xf = Transform::from_scale(scale / EMU_PER_PT, scale / EMU_PER_PT);
-    let (cx, cy) = (w as f32 / scale / 2.0, h as f32 / scale / 2.0);
-    let white = Rgba::WHITE;
-    let grey = Rgba { r: 0.7, g: 0.7, b: 0.7, a: 1.0 };
-    let red = Rgba { r: 1.0, g: 0.5, b: 0.45, a: 1.0 };
-    let font = "Segoe UI";
-    let mut lines: Vec<(String, f32, bool, Rgba)> = vec![(format!("pptview {}", version()), 26.0, true, white)];
-    if let Some(e) = error {
-        lines.push((format!("エラー: {e}"), 13.0, false, red));
-    }
-    if !has_slides {
-        lines.push((".pptx ファイルをこのウィンドウにドラッグ＆ドロップしてください".into(), 14.0, false, white));
-    }
-    lines.push(("→ / ← : スライド移動    F5 : 全画面    F1 : この画面    Esc : 閉じる".into(), 12.0, false, grey));
-    lines.push((String::new(), 10.0, false, grey));
-    lines.push((format!("PXD Viewers  ©  {AUTHOR}"), 13.0, false, white));
-    lines.push((URL.into(), 13.0, false, Rgba { r: 0.55, g: 0.75, b: 1.0, a: 1.0 }));
-    lines.push(("License: CC BY-ND 4.0".into(), 11.0, false, grey));
-    let total: f32 = lines.iter().map(|l| l.1 * 1.9).sum();
-    let mut y = cy - total / 2.0;
-    for (t, size, bold, col) in &lines {
-        y += size * 0.95;
-        if !t.is_empty() {
-            r.text.simple_text(t, *size, *bold, *col, font, cx, y, 0.5, 0.0, xf, Some(&mut pm));
-        }
-        y += size * 0.95;
-    }
-    pm.data()
-        .chunks_exact(4)
-        .map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32)
-        .collect()
 }

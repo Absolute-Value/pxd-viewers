@@ -2,6 +2,7 @@
 
 mod app;
 mod chart;
+mod chrome;
 mod color;
 mod geom;
 mod pkg;

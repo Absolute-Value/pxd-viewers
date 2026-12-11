@@ -60,6 +60,10 @@ const LATIN_BOLD_FALLBACK: &[Cand] = &[
     ("liberationsans-bold.ttf", 0),
     ("dejavusans-bold.ttf", 0),
 ];
+/// UI typeface (docs/design.md): BIZ UDPGothic, preinstalled on Windows 10+.
+const UI_FONT: &[Cand] = &[("biz-udgothicr.ttc", 1), ("bizudpgothic-regular.ttf", 0)];
+const UI_FONT_BOLD: &[Cand] = &[("biz-udgothicb.ttc", 1), ("bizudpgothic-bold.ttf", 0)];
+
 /// Fallback for Japanese text.
 const CJK_FALLBACK: &[Cand] = &[
     ("yugothr.ttc", 0),
@@ -146,6 +150,9 @@ fn index_dir(dir: &Path, depth: u32, out: &mut HashMap<String, PathBuf>) {
     }
 }
 
+/// Bold UI text (egui's "strong" only changes the colour).
+pub const UI_BOLD: &str = "ui-bold";
+
 pub struct FontLib {
     files: HashMap<String, PathBuf>,
     defs: FontDefinitions,
@@ -190,9 +197,15 @@ impl FontLib {
             .cloned()
             .chain(egui_defaults.iter().cloned())
             .collect();
-        // UI font: latin + CJK so sheet names in Japanese render
-        let ui_chain: Vec<String> = egui_defaults.iter().cloned().chain(cjk.iter().cloned()).collect();
+        // UI font: BIZ UDPGothic, then the Japanese fallback, then egui's own fonts
+        let ui = lib.load_first(UI_FONT);
+        let ui_b = lib.load_first(UI_FONT_BOLD);
+        let ui_chain: Vec<String> =
+            ui.iter().chain(cjk.iter()).cloned().chain(egui_defaults.iter().cloned()).collect();
+        let ui_b_chain: Vec<String> =
+            ui_b.iter().chain(cjk_b.iter()).cloned().chain(ui_chain.iter().cloned()).collect();
         lib.defs.families.insert(FontFamily::Proportional, ui_chain.clone());
+        lib.defs.families.insert(FontFamily::Name(UI_BOLD.into()), ui_b_chain);
         let mono = lib.defs.families.get(&FontFamily::Monospace).cloned().unwrap_or_default();
         lib.defs.families.insert(FontFamily::Monospace, mono.into_iter().chain(cjk.iter().cloned()).collect());
         lib.defs.families.insert(FontFamily::Name("xl-default".into()), lib.fallback_chain.clone());
@@ -206,8 +219,12 @@ impl FontLib {
             return Some(key);
         }
         let path = self.files.get(cand.0)?;
-        let bytes = std::fs::read(path).ok()?;
-        let mut fd = FontData::from_owned(bytes);
+        // Map the file instead of reading it: Japanese fonts are 5-20 MB each and only the
+        // glyphs in use are touched, so this keeps the memory use down.
+        let file = std::fs::File::open(path).ok()?;
+        // SAFETY: font files are not modified while the viewer runs; the map lives until exit.
+        let map: &'static memmap2::Mmap = Box::leak(Box::new(unsafe { memmap2::Mmap::map(&file) }.ok()?));
+        let mut fd = FontData::from_static(&map[..]);
         fd.index = cand.1;
         self.defs.font_data.insert(key.clone(), Arc::new(fd));
         self.loaded.insert(key.clone());
