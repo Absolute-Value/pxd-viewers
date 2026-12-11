@@ -20,8 +20,8 @@
 #endif
 
 #define AppName "Office Viewers"
-#define AppPublisher "absolute-value"
-#define AppURL "https://github.com/absolute-value/pptview"
+#define AppPublisher "Absolute-Value"
+#define AppURL "https://github.com/Absolute-Value/office-viewers"
 
 [Setup]
 AppId={{6E1B7C52-3F0A-4C8E-9B57-0F5D2A7C9E41}
