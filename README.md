@@ -26,6 +26,18 @@ cargo build --release --no-default-features   # converter only (no GUI dependenc
 - macOS: works as is
 - Linux: requires `libwebkit2gtk-4.1-dev libgtk-3-dev`
 
+## Releases (GitHub Actions)
+
+Pushing a tag that starts with `v` builds the Windows and Linux versions and publishes them on GitHub Releases
+(`.github/workflows/release.yml`).
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Running the workflow by hand from the Actions tab only builds; the files are kept as artifacts of that run.
+
 ## How it works
 
 1. **Rust (src/)** – unpacks the docx (zip) and resolves the XML
