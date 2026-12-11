@@ -14,7 +14,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
@@ -26,7 +26,7 @@ jobs:
           New-Item -ItemType Directory -Force pkg | Out-Null
           Copy-Item target/release/pptview.exe, README.md, dist/sample.pptx pkg/
           Compress-Archive -Path pkg/* -DestinationPath pptview-win64.zip -Force
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pptview-win64
           path: pptview-win64.zip
@@ -34,7 +34,7 @@ jobs:
   linux-smoke-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
@@ -44,7 +44,7 @@ jobs:
         run: |
           ./target/release/pptview dist/sample.pptx --png out --width 960
           test "$(ls out/*.png | wc -l)" -ge 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sample-render
           path: out/
@@ -56,7 +56,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: pptview-win64
       - name: Create GitHub Release
