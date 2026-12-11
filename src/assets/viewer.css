@@ -1,0 +1,98 @@
+html, body { margin: 0; padding: 0; background: #e3e3e3; height: 100%; }
+body { font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", sans-serif; }
+
+#toolbar {
+  position: fixed; top: 0; left: 0; right: 0; height: 38px; z-index: 1000;
+  display: flex; align-items: center; gap: 6px; padding: 0 10px; box-sizing: border-box;
+  background: #2b579a; color: #fff; font-size: 13px; user-select: none;
+}
+#toolbar .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45vw; }
+#toolbar .sp { flex: 1; }
+#toolbar button {
+  background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 4px;
+  height: 26px; min-width: 28px; padding: 0 9px; font: inherit; cursor: pointer;
+}
+#toolbar button:hover { background: rgba(255,255,255,.28); }
+#toolbar .info { opacity: .9; min-width: 64px; text-align: center; }
+#viewport { position: absolute; top: 38px; left: 0; right: 0; bottom: 0; overflow: auto; }
+#pages { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0 40px; min-width: min-content; }
+#loading { position: fixed; inset: 38px 0 0 0; display: flex; align-items: center; justify-content: center; color: #555; font-size: 14px; }
+
+/* ------------------------------------------------------------- pages */
+.page {
+  position: relative; z-index: 0; flex: none; background: #fff; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.22);
+  color: #000; font-kerning: normal; -webkit-font-smoothing: antialiased;
+}
+.page .content { position: absolute; }
+.page .flow { position: relative; }
+.page .flow.mc > * { break-inside: auto; }
+.page > .hdr, .page > .ftr { position: absolute; }
+.page .fnarea { position: absolute; left: 0; right: 0; bottom: 0; }
+.page .pgborder { position: absolute; pointer-events: none; box-sizing: border-box; }
+.fnsep { width: 144pt; border-top: 0.5pt solid #000; margin: 9pt 0 3pt; height: 0; }
+.colbreak { break-before: column; height: 0; }
+
+/* staging area: laid out but invisible, so that fonts load before pagination */
+#src { position: absolute; left: -40000px; top: 0; width: 1000pt; visibility: hidden; }
+#fn-src { display: none; }
+
+/* ------------------------------------------------------------- document content */
+.p {
+  margin: 0; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.15;
+  text-autospace: ideograph-alpha ideograph-numeric; line-break: normal; flex-shrink: 0;
+  font-variant-ligatures: none;
+}
+.p br { line-height: inherit; }
+.tab { display: inline-block; height: 0.75em; text-indent: 0; white-space: pre; vertical-align: baseline; }
+.tab.l-dot { background-image: radial-gradient(circle, currentColor 0.45pt, transparent 0.6pt); background-size: 3pt 2pt; background-repeat: repeat-x; background-position: 0 100%; }
+.tab.l-middleDot { background-image: radial-gradient(circle, currentColor 0.45pt, transparent 0.6pt); background-size: 3pt 2pt; background-repeat: repeat-x; background-position: 0 40%; }
+.tab.l-hyphen { background-image: linear-gradient(90deg, currentColor 55%, transparent 55%); background-size: 4pt 0.6pt; background-repeat: repeat-x; background-position: 0 60%; }
+.tab.l-underscore, .tab.l-heavy { border-bottom: 0.75pt solid currentColor; }
+.lbl { text-indent: 0; white-space: pre; }
+table.t { border-spacing: 0; flex-shrink: 0; }
+table.t td { box-sizing: border-box; overflow-wrap: break-word; }
+table.t td.gap { border: none !important; padding: 0 !important; }
+table.t td > .p:last-child { }
+.img { display: inline-block; vertical-align: baseline; max-width: none; }
+.ph { display: inline-block; box-sizing: border-box; border: 1px dashed #b0b0b0; background: #f7f7f7; color: #999;
+  font: 10px/1.2 system-ui, sans-serif; text-align: center; vertical-align: baseline; overflow: hidden; text-indent: 0; }
+.crop { display: inline-block; position: relative; overflow: hidden; vertical-align: baseline; }
+.crop img { position: absolute; max-width: none; }
+.anc { position: absolute; display: block; text-indent: 0; line-height: normal; }
+.anc.tb { position: static; display: block; }
+.flt { display: block; text-indent: 0; }
+.anc > *, .flt > * { display: block; }
+.txbx { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; text-indent: 0; white-space: normal; font-style: normal; font-weight: normal; text-decoration: none; letter-spacing: normal; color: #000; text-align: left; line-height: normal; }
+.shape { display: inline-block; box-sizing: border-box; }
+.wordart { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; line-height: 1; overflow: visible; text-indent: 0; }
+.wordart > span { display: inline-block; transform-origin: center; }
+svg.shape { display: inline-block; vertical-align: baseline; }
+.shpwrap { position: relative; display: inline-block; vertical-align: baseline; }
+.shpwrap > svg { position: absolute; left: 0; top: 0; }
+.shpwrap > .txbx { position: relative; background: none; border: none; }
+.grp { position: relative; display: inline-block; vertical-align: baseline; text-indent: 0; }
+.grp > .gch { position: absolute; display: block; transform-origin: center; }
+.grp > .gch > * { display: block; }
+a.hl { color: inherit; text-decoration: inherit; cursor: pointer; }
+ruby rt { font-size: 50%; }
+.fnref, .enref { cursor: default; }
+.endnotes { display: contents; }
+
+/* ------------------------------------------------------------- welcome / errors */
+.welcome { position: fixed; inset: 38px 0 0 0; display: flex; align-items: center; justify-content: center; }
+.drop {
+  border: 2px dashed #8aa6cf; border-radius: 14px; padding: 48px 64px; text-align: center; color: #34507a; background: #f4f7fc;
+  font-size: 15px; line-height: 1.8;
+}
+.drop b { font-size: 20px; display: block; margin-bottom: 6px; }
+.drop.over { background: #e2ebf8; }
+.err { color: #a00; white-space: pre-wrap; }
+
+@media print {
+  #toolbar, #loading { display: none !important; }
+  html, body { background: #fff; height: auto; }
+  #viewport { position: static; overflow: visible; }
+  #pages { padding: 0; gap: 0; zoom: 1 !important; display: block; }
+  .page { box-shadow: none; break-after: page; margin: 0; }
+}
