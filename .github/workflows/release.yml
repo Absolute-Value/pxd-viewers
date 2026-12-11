@@ -1,0 +1,55 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            bin: target/release/xlsx-viewer.exe
+            asset: xlsx-viewer.exe
+          - os: ubuntu-latest
+            bin: target/release/xlsx-viewer
+            asset: xlsx-viewer-linux-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --release --locked
+      - name: Rename
+        shell: bash
+        run: cp "${{ matrix.bin }}" "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            xlsx-viewer.exe
+            xlsx-viewer-linux-x86_64
+          body: |
+            軽量xlsxビューア（閲覧専用）です。
+
+            - `xlsx-viewer.exe`: Windows 64bit版（インストール不要。ダブルクリックするか、xlsxをドラッグ＆ドロップで開く）
+            - `xlsx-viewer-linux-x86_64`: Linux 64bit版
+
+            セル・書式・グラフ・画像・図形を表示します。EMF/WMF/TIFF画像はWindows版で表示できます。
