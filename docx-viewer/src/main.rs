@@ -85,9 +85,16 @@ mod gui {
             Some(p) => render_path(p),
             None => ("DOCX Viewer".into(), docx_viewer::welcome_html(None)),
         };
-        let window = WindowBuilder::new()
+        let builder = WindowBuilder::new()
             .with_title(&title)
-            .with_inner_size(tao::dpi::LogicalSize::new(1000.0, 1100.0))
+            .with_inner_size(tao::dpi::LogicalSize::new(1000.0, 1100.0));
+        // the icon embedded in the exe by build.rs
+        #[cfg(windows)]
+        let builder = {
+            use tao::platform::windows::IconExtWindows;
+            builder.with_window_icon(tao::window::Icon::from_resource(1, None).ok())
+        };
+        let window = builder
             .build(&event_loop)
             .expect("failed to create window");
 

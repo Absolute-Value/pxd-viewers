@@ -83,6 +83,12 @@ impl<A: App> ApplicationHandler for Runner<A> {
         let attrs = Window::default_attributes()
             .with_title(self.opts.title.clone())
             .with_inner_size(LogicalSize::new(self.opts.size[0], self.opts.size[1]));
+        // the icon embedded in the exe by build.rs
+        #[cfg(windows)]
+        let attrs = {
+            use winit::platform::windows::IconExtWindows;
+            attrs.with_window_icon(winit::window::Icon::from_resource(1, None).ok())
+        };
         let window = Rc::new(el.create_window(attrs).expect("failed to create window"));
         let context = softbuffer::Context::new(window.clone()).expect("softbuffer context");
         let surface = softbuffer::Surface::new(&context, window.clone()).expect("softbuffer surface");

@@ -13,6 +13,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu G
   height: 26px; min-width: 28px; padding: 0 9px; font: inherit; cursor: pointer;
 }
 #toolbar button:hover { background: rgba(255,255,255,.28); }
+#toolbar .credit { color: inherit; opacity: .85; text-decoration: none; margin-left: 6px; white-space: nowrap; }
+#toolbar .credit:hover { opacity: 1; text-decoration: underline; }
+.drop .about { margin-top: 22px; font-size: 13px; opacity: .8; line-height: 1.6; }
 #toolbar .info { opacity: .9; min-width: 64px; text-align: center; }
 #viewport { position: absolute; top: 38px; left: 0; right: 0; bottom: 0; overflow: auto; }
 #pages { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0 40px; min-width: min-content; }

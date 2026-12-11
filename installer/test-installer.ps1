@@ -1,6 +1,6 @@
 # Installs the setup silently, checks files / PATH / file associations, starts each viewer,
 # then uninstalls and checks that everything was removed. Used by GitHub Actions.
-#   pwsh installer/test-installer.ps1 -Setup out\OfficeViewers-Setup-x.exe -Mode CurrentUser|AllUsers
+#   pwsh installer/test-installer.ps1 -Setup out\PXDViewers-Setup-x.exe -Mode CurrentUser|AllUsers
 param(
     [Parameter(Mandatory)] [string] $Setup,
     [ValidateSet('CurrentUser', 'AllUsers')] [string] $Mode = 'CurrentUser',
@@ -13,10 +13,10 @@ function Check($ok, $msg) {
 }
 
 if ($Mode -eq 'AllUsers') {
-    $dir = Join-Path $env:ProgramFiles 'OfficeViewers'
+    $dir = Join-Path $env:ProgramFiles 'PXDViewers'
     $hive = 'HKLM:'; $envScope = 'Machine'; $modeArg = '/ALLUSERS'
 } else {
-    $dir = Join-Path $env:LOCALAPPDATA 'Programs\OfficeViewers'
+    $dir = Join-Path $env:LOCALAPPDATA 'Programs\PXDViewers'
     $hive = 'HKCU:'; $envScope = 'User'; $modeArg = '/CURRENTUSER'
 }
 $classes = "$hive\Software\Classes"
@@ -35,19 +35,19 @@ $p = Start-Process -FilePath $Setup -Wait -PassThru -ArgumentList @(
     '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', $modeArg, '/TASKS=assoc,addtopath', "/LOG=`"$log`"")
 Check ($p.ExitCode -eq 0) "setup exit code 0 (got $($p.ExitCode))"
 
-foreach ($exe in 'pptview.exe', 'xlsx-viewer.exe', 'docx-viewer.exe') {
+foreach ($exe in 'pptview.exe', 'xlsx-viewer.exe', 'docx-viewer.exe', 'LICENSE.txt', 'THIRD_PARTY_LICENSES.txt', 'icons\app.ico') {
     Check (Test-Path (Join-Path $dir $exe)) "installed $exe"
 }
 Check (PathHasDir) "install folder is in the $envScope PATH"
 $assoc = @{
-    '.pptx' = 'OfficeViewers.Presentation'; '.pptm' = 'OfficeViewers.Presentation'; '.ppsx' = 'OfficeViewers.Presentation'
-    '.xlsx' = 'OfficeViewers.Workbook'; '.xlsm' = 'OfficeViewers.Workbook'
-    '.docx' = 'OfficeViewers.Document'; '.docm' = 'OfficeViewers.Document'
+    '.pptx' = 'PXDViewers.Presentation'; '.pptm' = 'PXDViewers.Presentation'; '.ppsx' = 'PXDViewers.Presentation'
+    '.xlsx' = 'PXDViewers.Workbook'; '.xlsm' = 'PXDViewers.Workbook'
+    '.docx' = 'PXDViewers.Document'; '.docm' = 'PXDViewers.Document'
 }
 foreach ($ext in $assoc.Keys) {
     Check ((DefaultOf "$classes\$ext") -eq $assoc[$ext]) "$ext -> $($assoc[$ext])"
 }
-$cmd = DefaultOf "$classes\OfficeViewers.Presentation\shell\open\command"
+$cmd = DefaultOf "$classes\PXDViewers.Presentation\shell\open\command"
 Check ($cmd -eq "`"$dir\pptview.exe`" `"%1`"") "open command: $cmd"
 
 # Start each viewer with a sample file; it should still be running after a few seconds.
@@ -84,7 +84,7 @@ Check (-not (PathHasDir)) "install folder removed from PATH"
 foreach ($ext in $assoc.Keys) {
     Check ((DefaultOf "$classes\$ext") -ne $assoc[$ext]) "$ext default handler removed"
 }
-Check (-not (Test-Path "$classes\OfficeViewers.Presentation")) "ProgID removed"
+Check (-not (Test-Path "$classes\PXDViewers.Presentation")) "ProgID removed"
 
 if ($failures.Count) {
     Write-Host "`n$($failures.Count) check(s) failed:"; $failures | ForEach-Object { Write-Host " - $_" }

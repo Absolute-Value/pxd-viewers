@@ -2,8 +2,9 @@
 ; adds the install folder to PATH and associates .pptx/.xlsx/.docx (and friends).
 ;
 ; Build (Inno Setup 6):
-;   iscc /DAppVersion=1.2.3 /DNumVersion=1.2.3.0 /DBinDir=..\dist installer\OfficeViewers.iss
-; BinDir must contain pptview.exe, xlsx-viewer.exe and docx-viewer.exe.
+;   iscc /DAppVersion=1.2.3 /DNumVersion=1.2.3.0 /DBinDir=..\dist installer\PXDViewers.iss
+; BinDir must contain pptview.exe, xlsx-viewer.exe, docx-viewer.exe and THIRD_PARTY_LICENSES.txt
+; (python scripts/third-party-licenses.py).
 
 #ifndef AppVersion
   #define AppVersion "dev"
@@ -19,12 +20,12 @@
   #define OutDir "..\out"
 #endif
 
-#define AppName "Office Viewers"
+#define AppName "PXD Viewers"
 #define AppPublisher "Absolute-Value"
-#define AppURL "https://github.com/Absolute-Value/office-viewers"
+#define AppURL "https://github.com/Absolute-Value/pxd-viewers"
 
 [Setup]
-AppId={{6E1B7C52-3F0A-4C8E-9B57-0F5D2A7C9E41}
+AppId={{DDBEC379-9E65-40DD-AD29-EE6A06E6E8A0}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
@@ -32,7 +33,7 @@ AppPublisher={#AppPublisher}
 AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}
 AppUpdatesURL={#AppURL}/releases
-DefaultDirName={autopf}\OfficeViewers
+DefaultDirName={autopf}\PXDViewers
 DisableProgramGroupPage=yes
 DefaultGroupName={#AppName}
 ; Per-user install by default (no admin rights); the user may choose "all users" instead.
@@ -45,11 +46,18 @@ ChangesAssociations=yes
 ChangesEnvironment=yes
 CloseApplications=yes
 OutputDir={#OutDir}
-OutputBaseFilename=OfficeViewers-Setup-{#AppVersion}
+OutputBaseFilename=PXDViewers-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\pptview.exe
+UninstallDisplayIcon={app}\icons\app.ico
+SetupIconFile=icons\app.ico
+LicenseFile=..\LICENSE.txt
+AppCopyright=Copyright (c) Absolute-Value. CC BY-ND 4.0
+VersionInfoCompany=Absolute-Value
+VersionInfoCopyright=Copyright (c) Absolute-Value. CC BY-ND 4.0
+VersionInfoProductName={#AppName}
+VersionInfoProductVersion={#NumVersion}
 UninstallDisplayName={#AppName}
 VersionInfoVersion={#NumVersion}
 VersionInfoDescription={#AppName} Setup
@@ -65,20 +73,20 @@ ja.TaskPath=インストール先を PATH に追加する（コマンドライ�
 en.TaskPath=Add the install folder to PATH (run pptview / xlsx-viewer / docx-viewer from the command line)
 ja.GroupOther=その他:
 en.GroupOther=Other:
-ja.PptName=PowerPoint プレゼンテーション
-en.PptName=PowerPoint Presentation
-ja.XlsName=Excel ワークシート
-en.XlsName=Excel Worksheet
-ja.DocName=Word 文書
-en.DocName=Word Document
+ja.PptName=プレゼンテーション (.pptx)
+en.PptName=Presentation (.pptx)
+ja.XlsName=ワークブック (.xlsx)
+en.XlsName=Workbook (.xlsx)
+ja.DocName=文書 (.docx)
+en.DocName=Document (.docx)
 ja.PptApp=PPTX ビューア (pptview)
 en.PptApp=PPTX Viewer (pptview)
 ja.XlsApp=XLSX ビューア (xlsx-viewer)
 en.XlsApp=XLSX Viewer (xlsx-viewer)
 ja.DocApp=DOCX ビューア (docx-viewer)
 en.DocApp=DOCX Viewer (docx-viewer)
-ja.AppDesc=軽量な Office ファイルビューア（閲覧専用）
-en.AppDesc=Lightweight Office file viewer (read-only)
+ja.AppDesc=軽量な pptx / xlsx / docx ビューア（閲覧専用）
+en.AppDesc=Lightweight pptx / xlsx / docx viewer (read-only)
 
 [Tasks]
 Name: "assoc"; Description: "{cm:TaskAssoc}"
@@ -91,12 +99,14 @@ Source: "{#BinDir}\xlsx-viewer.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BinDir}\docx-viewer.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "icons\*.ico"; DestDir: "{app}\icons"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BinDir}\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}\{cm:PptApp}"; Filename: "{app}\pptview.exe"; IconFilename: "{app}\icons\pptx.ico"
 Name: "{autoprograms}\{#AppName}\{cm:XlsApp}"; Filename: "{app}\xlsx-viewer.exe"; IconFilename: "{app}\icons\xlsx.ico"
 Name: "{autoprograms}\{#AppName}\{cm:DocApp}"; Filename: "{app}\docx-viewer.exe"; IconFilename: "{app}\icons\docx.ico"
-Name: "{autoprograms}\{#AppName}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
+Name: "{autoprograms}\{#AppName}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\icons\app.ico"
 Name: "{autodesktop}\{cm:PptApp}"; Filename: "{app}\pptview.exe"; IconFilename: "{app}\icons\pptx.ico"; Tasks: desktopicon
 Name: "{autodesktop}\{cm:XlsApp}"; Filename: "{app}\xlsx-viewer.exe"; IconFilename: "{app}\icons\xlsx.ico"; Tasks: desktopicon
 Name: "{autodesktop}\{cm:DocApp}"; Filename: "{app}\docx-viewer.exe"; IconFilename: "{app}\icons\docx.ico"; Tasks: desktopicon
@@ -105,35 +115,35 @@ Name: "{autodesktop}\{cm:DocApp}"; Filename: "{app}\docx-viewer.exe"; IconFilena
 ; HKA = HKCU for a per-user install, HKLM for an all-users install.
 
 ; ---- ProgIDs (file types) ----
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Presentation"; ValueType: string; ValueName: ""; ValueData: "{cm:PptName}"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Presentation\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\pptx.ico"
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Presentation\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\pptview.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Presentation"; ValueType: string; ValueName: ""; ValueData: "{cm:PptName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Presentation\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\pptx.ico"
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Presentation\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\pptview.exe"" ""%1"""
 
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Workbook"; ValueType: string; ValueName: ""; ValueData: "{cm:XlsName}"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Workbook\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\xlsx.ico"
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Workbook\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\xlsx-viewer.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Workbook"; ValueType: string; ValueName: ""; ValueData: "{cm:XlsName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Workbook\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\xlsx.ico"
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Workbook\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\xlsx-viewer.exe"" ""%1"""
 
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Document"; ValueType: string; ValueName: ""; ValueData: "{cm:DocName}"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Document\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\docx.ico"
-Root: HKA; Subkey: "Software\Classes\OfficeViewers.Document\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\docx-viewer.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Document"; ValueType: string; ValueName: ""; ValueData: "{cm:DocName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Document\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\docx.ico"
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Document\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\docx-viewer.exe"" ""%1"""
 
 ; ---- Always listed under "Open with" ----
-Root: HKA; Subkey: "Software\Classes\.pptx\OpenWithProgids"; ValueType: string; ValueName: "OfficeViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.pptm\OpenWithProgids"; ValueType: string; ValueName: "OfficeViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.ppsx\OpenWithProgids"; ValueType: string; ValueName: "OfficeViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.xlsx\OpenWithProgids"; ValueType: string; ValueName: "OfficeViewers.Workbook"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.xlsm\OpenWithProgids"; ValueType: string; ValueName: "OfficeViewers.Workbook"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.docx\OpenWithProgids"; ValueType: string; ValueName: "OfficeViewers.Document"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.docm\OpenWithProgids"; ValueType: string; ValueName: "OfficeViewers.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.pptx\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.pptm\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.ppsx\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.xlsx\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Workbook"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.xlsm\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Workbook"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.docx\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.docm\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Document"; ValueData: ""; Flags: uninsdeletevalue
 
 ; ---- Default handler (double-click). Removed on uninstall by [Code] only if still ours. ----
-Root: HKA; Subkey: "Software\Classes\.pptx"; ValueType: string; ValueName: ""; ValueData: "OfficeViewers.Presentation"; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\.pptm"; ValueType: string; ValueName: ""; ValueData: "OfficeViewers.Presentation"; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\.ppsx"; ValueType: string; ValueName: ""; ValueData: "OfficeViewers.Presentation"; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\.xlsx"; ValueType: string; ValueName: ""; ValueData: "OfficeViewers.Workbook"; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\.xlsm"; ValueType: string; ValueName: ""; ValueData: "OfficeViewers.Workbook"; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\.docx"; ValueType: string; ValueName: ""; ValueData: "OfficeViewers.Document"; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\.docm"; ValueType: string; ValueName: ""; ValueData: "OfficeViewers.Document"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.pptx"; ValueType: string; ValueName: ""; ValueData: "PXDViewers.Presentation"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.pptm"; ValueType: string; ValueName: ""; ValueData: "PXDViewers.Presentation"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.ppsx"; ValueType: string; ValueName: ""; ValueData: "PXDViewers.Presentation"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.xlsx"; ValueType: string; ValueName: ""; ValueData: "PXDViewers.Workbook"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.xlsm"; ValueType: string; ValueName: ""; ValueData: "PXDViewers.Workbook"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.docx"; ValueType: string; ValueName: ""; ValueData: "PXDViewers.Document"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.docm"; ValueType: string; ValueName: ""; ValueData: "PXDViewers.Document"; Tasks: assoc
 
 ; ---- "Open with" display names / supported types ----
 Root: HKA; Subkey: "Software\Classes\Applications\pptview.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{cm:PptApp}"; Flags: uninsdeletekey
@@ -151,23 +161,23 @@ Root: HKA; Subkey: "Software\Classes\Applications\docx-viewer.exe\SupportedTypes
 Root: HKA; Subkey: "Software\Classes\Applications\docx-viewer.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\docx-viewer.exe"" ""%1"""
 
 ; ---- Shown in Settings > Apps > Default apps ----
-Root: HKA; Subkey: "Software\OfficeViewers"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\OfficeViewers\pptview\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{cm:PptApp}"
-Root: HKA; Subkey: "Software\OfficeViewers\pptview\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDesc}"
-Root: HKA; Subkey: "Software\OfficeViewers\pptview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pptx"; ValueData: "OfficeViewers.Presentation"
-Root: HKA; Subkey: "Software\OfficeViewers\pptview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pptm"; ValueData: "OfficeViewers.Presentation"
-Root: HKA; Subkey: "Software\OfficeViewers\pptview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ppsx"; ValueData: "OfficeViewers.Presentation"
-Root: HKA; Subkey: "Software\OfficeViewers\xlsx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{cm:XlsApp}"
-Root: HKA; Subkey: "Software\OfficeViewers\xlsx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDesc}"
-Root: HKA; Subkey: "Software\OfficeViewers\xlsx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsx"; ValueData: "OfficeViewers.Workbook"
-Root: HKA; Subkey: "Software\OfficeViewers\xlsx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsm"; ValueData: "OfficeViewers.Workbook"
-Root: HKA; Subkey: "Software\OfficeViewers\docx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{cm:DocApp}"
-Root: HKA; Subkey: "Software\OfficeViewers\docx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDesc}"
-Root: HKA; Subkey: "Software\OfficeViewers\docx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "OfficeViewers.Document"
-Root: HKA; Subkey: "Software\OfficeViewers\docx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docm"; ValueData: "OfficeViewers.Document"
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "OfficeViewers.pptview"; ValueData: "Software\OfficeViewers\pptview\Capabilities"; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "OfficeViewers.xlsx-viewer"; ValueData: "Software\OfficeViewers\xlsx-viewer\Capabilities"; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "OfficeViewers.docx-viewer"; ValueData: "Software\OfficeViewers\docx-viewer\Capabilities"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\PXDViewers"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\PXDViewers\pptview\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{cm:PptApp}"
+Root: HKA; Subkey: "Software\PXDViewers\pptview\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDesc}"
+Root: HKA; Subkey: "Software\PXDViewers\pptview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pptx"; ValueData: "PXDViewers.Presentation"
+Root: HKA; Subkey: "Software\PXDViewers\pptview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pptm"; ValueData: "PXDViewers.Presentation"
+Root: HKA; Subkey: "Software\PXDViewers\pptview\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ppsx"; ValueData: "PXDViewers.Presentation"
+Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{cm:XlsApp}"
+Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDesc}"
+Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsx"; ValueData: "PXDViewers.Workbook"
+Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsm"; ValueData: "PXDViewers.Workbook"
+Root: HKA; Subkey: "Software\PXDViewers\docx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{cm:DocApp}"
+Root: HKA; Subkey: "Software\PXDViewers\docx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDesc}"
+Root: HKA; Subkey: "Software\PXDViewers\docx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "PXDViewers.Document"
+Root: HKA; Subkey: "Software\PXDViewers\docx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docm"; ValueData: "PXDViewers.Document"
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "PXDViewers.pptview"; ValueData: "Software\PXDViewers\pptview\Capabilities"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "PXDViewers.xlsx-viewer"; ValueData: "Software\PXDViewers\xlsx-viewer\Capabilities"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "PXDViewers.docx-viewer"; ValueData: "Software\PXDViewers\docx-viewer\Capabilities"; Flags: uninsdeletevalue
 
 [UninstallDelete]
 ; WebView2 profile created by docx-viewer at run time
@@ -291,12 +301,12 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     RemoveFromPath(ExpandConstant('{app}'));
-    UnsetDefault('.pptx', 'OfficeViewers.Presentation');
-    UnsetDefault('.pptm', 'OfficeViewers.Presentation');
-    UnsetDefault('.ppsx', 'OfficeViewers.Presentation');
-    UnsetDefault('.xlsx', 'OfficeViewers.Workbook');
-    UnsetDefault('.xlsm', 'OfficeViewers.Workbook');
-    UnsetDefault('.docx', 'OfficeViewers.Document');
-    UnsetDefault('.docm', 'OfficeViewers.Document');
+    UnsetDefault('.pptx', 'PXDViewers.Presentation');
+    UnsetDefault('.pptm', 'PXDViewers.Presentation');
+    UnsetDefault('.ppsx', 'PXDViewers.Presentation');
+    UnsetDefault('.xlsx', 'PXDViewers.Workbook');
+    UnsetDefault('.xlsm', 'PXDViewers.Workbook');
+    UnsetDefault('.docx', 'PXDViewers.Document');
+    UnsetDefault('.docm', 'PXDViewers.Document');
   end;
 end;

@@ -27,7 +27,7 @@ def make_pptx(path):
     prs = Presentation()
     s = prs.slides.add_slide(prs.slide_layouts[0])
     s.shapes.title.text = "サンプル プレゼンテーション"
-    s.placeholders[1].text = "Office Viewers smoke test"
+    s.placeholders[1].text = "PXD Viewers smoke test"
 
     s = prs.slides.add_slide(prs.slide_layouts[1])
     s.shapes.title.text = "箇条書き"
@@ -90,7 +90,7 @@ def make_xlsx(path):
 def make_docx(path):
     d = Document()
     d.add_heading("サンプル文書", 0)
-    p = d.add_paragraph("これは Office Viewers の動作確認用の文書です。")
+    p = d.add_paragraph("これは PXD Viewers の動作確認用の文書です。")
     r = p.add_run("太字")
     r.bold = True
     p.add_run("、")

@@ -26,6 +26,13 @@ const HDR_LINE: Color32 = Color32::from_rgb(200, 200, 200);
 const HDR_SEL: Color32 = Color32::from_rgb(210, 210, 210);
 const SEL: Color32 = Color32::from_rgb(16, 124, 65);
 const EXTRA_ROWS: u32 = 300;
+const AUTHOR: &str = "Absolute-Value";
+const URL: &str = "https://github.com/Absolute-Value/pxd-viewers";
+
+/// Version shown to users: the release version when built by CI, else the crate version.
+fn version() -> &'static str {
+    option_env!("PXD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+}
 const EXTRA_COLS: u32 = 40;
 
 fn main() {
@@ -278,12 +285,19 @@ impl window::App for App {
             .frame(egui::Frame::NONE.fill(Color32::WHITE))
             .show(ctx, |ui| {
                 if self.wb.is_none() {
-                    ui.centered_and_justified(|ui| {
-                        let msg = match &self.error {
-                            Some(e) => format!("エラー: {e}"),
-                            None => "xlsx ファイルをここにドラッグ＆ドロップ、または「開く」をクリック".into(),
-                        };
+                    let msg = match &self.error {
+                        Some(e) => format!("エラー: {e}"),
+                        None => "xlsx ファイルをここにドラッグ＆ドロップ、または「開く」をクリック".into(),
+                    };
+                    ui.vertical_centered(|ui| {
+                        ui.add_space((ui.available_height() / 2.0 - 70.0).max(0.0));
+                        ui.label(egui::RichText::new(format!("xlsx-viewer {}", version())).size(22.0).strong());
+                        ui.add_space(8.0);
                         ui.label(msg);
+                        ui.add_space(24.0);
+                        ui.label(format!("PXD Viewers  ©  {AUTHOR}"));
+                        ui.hyperlink(URL);
+                        ui.label(egui::RichText::new("License: CC BY-ND 4.0").small().weak());
                     });
                     return;
                 }
@@ -307,6 +321,8 @@ impl App {
                 ui.label(p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
             }
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                ui.hyperlink_to(format!("© {AUTHOR}"), URL).on_hover_text(format!("PXD Viewers {}\n{URL}\nLicense: CC BY-ND 4.0", version()));
+                ui.separator();
                 if let Some(wb) = &self.wb {
                     let sz = wb.loaded.get(self.sheet).and_then(|s| s.as_ref()).map(|s| s.zoom).unwrap_or(1.0);
                     let pct = (sz * self.user_zoom * 100.0).round();
