@@ -19,6 +19,8 @@ struct App {
     window: Option<Rc<Window>>,
     surface: Option<softbuffer::Surface<Rc<Window>, Rc<Window>>>,
     cache: Option<(usize, u32, u32, Vec<u32>)>,
+    /// show the start / about screen (F1) instead of the slide
+    about: bool,
 }
 
 impl App {
@@ -81,6 +83,7 @@ impl App {
     }
 
     fn redraw(&mut self) {
+        let n_slides = self.count();
         let (Some(window), Some(surface)) = (&self.window, &mut self.surface) else { return };
         let size = window.inner_size();
         let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else { return };
@@ -88,6 +91,15 @@ impl App {
             return;
         }
         let (ww, wh) = (size.width, size.height);
+        if self.about || n_slides == 0 {
+            let scale = window.scale_factor() as f32;
+            let frame = info_screen(&mut self.renderer, ww, wh, scale, self.error.as_deref(), n_slides > 0);
+            if let Ok(mut buf) = surface.buffer_mut() {
+                buf.copy_from_slice(&frame);
+                let _ = buf.present();
+            }
+            return;
+        }
         let valid = matches!(&self.cache, Some((i, cw, ch, _)) if *i == self.idx && *cw == ww && *ch == wh);
         if !valid {
             let mut frame = vec![0x0020_2020u32; (ww * wh) as usize];
@@ -128,6 +140,12 @@ impl ApplicationHandler for App {
             return;
         }
         let attrs = Window::default_attributes().with_title("pptview").with_inner_size(winit::dpi::LogicalSize::new(1280.0, 760.0));
+        // the icon embedded in the exe by build.rs
+        #[cfg(windows)]
+        let attrs = {
+            use winit::platform::windows::IconExtWindows;
+            attrs.with_window_icon(winit::window::Icon::from_resource(1, None).ok())
+        };
         let window = Rc::new(el.create_window(attrs).expect("window"));
         let ctx = softbuffer::Context::new(window.clone()).expect("softbuffer");
         let surface = softbuffer::Surface::new(&ctx, window.clone()).expect("surface");
@@ -147,6 +165,12 @@ impl ApplicationHandler for App {
             }
             WindowEvent::DroppedFile(p) => {
                 self.load(p);
+                if let Some(w) = &self.window {
+                    w.request_redraw();
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, .. } if self.about => {
+                self.about = false;
                 if let Some(w) = &self.window {
                     w.request_redraw();
                 }
@@ -181,6 +205,18 @@ impl ApplicationHandler for App {
                         }
                     }
                 }
+                Key::Named(NamedKey::F1) => {
+                    self.about = !self.about;
+                    if let Some(w) = &self.window {
+                        w.request_redraw();
+                    }
+                }
+                Key::Named(NamedKey::Escape) if self.about => {
+                    self.about = false;
+                    if let Some(w) = &self.window {
+                        w.request_redraw();
+                    }
+                }
                 Key::Named(NamedKey::Escape) => {
                     if let Some(w) = &self.window {
                         if w.fullscreen().is_some() {
@@ -201,9 +237,58 @@ impl ApplicationHandler for App {
 
 pub fn run(path: Option<PathBuf>) {
     let event_loop = EventLoop::new().expect("event loop");
-    let mut app = App { path: None, pres: None, error: None, renderer: Renderer::new(), idx: 0, window: None, surface: None, cache: None };
+    let mut app = App { path: None, pres: None, error: None, renderer: Renderer::new(), idx: 0, window: None, surface: None, cache: None, about: false };
     if let Some(p) = path {
         app.load(p);
     }
     let _ = event_loop.run_app(&mut app);
+}
+
+pub const AUTHOR: &str = "Absolute-Value";
+pub const URL: &str = "https://github.com/Absolute-Value/pxd-viewers";
+
+/// Version shown to users: the release version when built by CI, else the crate version.
+pub fn version() -> &'static str {
+    option_env!("PXD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+}
+
+/// Start screen (no file) / about screen (F1): what to do, the keys, author and URL.
+fn info_screen(r: &mut Renderer, w: u32, h: u32, scale: f32, error: Option<&str>, has_slides: bool) -> Vec<u32> {
+    use crate::color::Rgba;
+    use crate::text::EMU_PER_PT;
+    use tiny_skia::{Color, Pixmap, Transform};
+    let Some(mut pm) = Pixmap::new(w, h) else { return vec![0x0020_2020; (w * h) as usize] };
+    pm.fill(Color::from_rgba8(0x20, 0x20, 0x20, 0xff));
+    // simple_text works in pt and scales by EMU_PER_PT; undo that so 1 pt = 1 px * scale
+    let xf = Transform::from_scale(scale / EMU_PER_PT, scale / EMU_PER_PT);
+    let (cx, cy) = (w as f32 / scale / 2.0, h as f32 / scale / 2.0);
+    let white = Rgba::WHITE;
+    let grey = Rgba { r: 0.7, g: 0.7, b: 0.7, a: 1.0 };
+    let red = Rgba { r: 1.0, g: 0.5, b: 0.45, a: 1.0 };
+    let font = "Segoe UI";
+    let mut lines: Vec<(String, f32, bool, Rgba)> = vec![(format!("pptview {}", version()), 26.0, true, white)];
+    if let Some(e) = error {
+        lines.push((format!("エラー: {e}"), 13.0, false, red));
+    }
+    if !has_slides {
+        lines.push((".pptx ファイルをこのウィンドウにドラッグ＆ドロップしてください".into(), 14.0, false, white));
+    }
+    lines.push(("→ / ← : スライド移動    F5 : 全画面    F1 : この画面    Esc : 閉じる".into(), 12.0, false, grey));
+    lines.push((String::new(), 10.0, false, grey));
+    lines.push((format!("PXD Viewers  ©  {AUTHOR}"), 13.0, false, white));
+    lines.push((URL.into(), 13.0, false, Rgba { r: 0.55, g: 0.75, b: 1.0, a: 1.0 }));
+    lines.push(("License: CC BY-ND 4.0".into(), 11.0, false, grey));
+    let total: f32 = lines.iter().map(|l| l.1 * 1.9).sum();
+    let mut y = cy - total / 2.0;
+    for (t, size, bold, col) in &lines {
+        y += size * 0.95;
+        if !t.is_empty() {
+            r.text.simple_text(t, *size, *bold, *col, font, cx, y, 0.5, 0.0, xf, Some(&mut pm));
+        }
+        y += size * 0.95;
+    }
+    pm.data()
+        .chunks_exact(4)
+        .map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32)
+        .collect()
 }

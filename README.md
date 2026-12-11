@@ -1,30 +1,32 @@
-# Office Viewers — 軽量 pptx / xlsx / docx ビューア（Rust）
+# PXD Viewers — 軽量 pptx / xlsx / docx ビューア（Rust）
 
-PowerPoint・Excel・Word のファイルを**閲覧するだけ**の、軽量な単体 EXE 3 つをまとめたリポジトリです。
-Office や LibreOffice は不要です。どの EXE もランタイムなしで動きます。
+.pptx・.xlsx・.docx ファイルを**閲覧するだけ**の、軽量な単体 EXE 3 つをまとめたリポジトリです。
+Microsoft Office や LibreOffice は不要です。どの EXE もランタイムなしで動き、GPU も不要です。
+
+作者: [Absolute-Value](https://github.com/Absolute-Value) ／ ライセンス: [CC BY-ND 4.0](#ライセンス)
 
 | アプリ | 対象 | EXE のサイズ（目安） | 表示の仕組み | 詳細 |
 |---|---|---|---|---|
 | `pptview.exe` | .pptx / .pptm / .ppsx | 約 4 MB | 自前描画（tiny-skia、GPU 不要） | [pptview/README.md](pptview/README.md) |
-| `xlsx-viewer.exe` | .xlsx / .xlsm | 約 4 MB | egui（OpenGL） | [xlsx-viewer/README.md](xlsx-viewer/README.md) |
+| `xlsx-viewer.exe` | .xlsx / .xlsm | 約 4 MB | egui の描画結果を CPU で描画（GPU 不要） | [xlsx-viewer/README.md](xlsx-viewer/README.md) |
 | `docx-viewer.exe` | .docx / .docm | 約 1 MB | OS 内蔵の WebView2（Windows 10/11 に標準搭載） | [docx-viewer/README.md](docx-viewer/README.md) |
 
 ## インストール（Windows 10 / 11）
 
-1. [Releases](../../releases) から `OfficeViewers-Setup-<バージョン>.exe` をダウンロードして実行します。
+1. [Releases](../../releases) から `PXDViewers-Setup-<バージョン>.exe` をダウンロードして実行します。
 2. 次のチェックはいずれも最初から ON になっています。
    - **pptx / xlsx / docx などをダブルクリックでこのビューアで開く**
    - **インストール先を PATH に追加する**（コマンドプロンプトなどから `pptview`、`xlsx-viewer`、`docx-viewer` を実行できます）
 3. 完了後、.pptx・.xlsx・.docx をダブルクリックすると、それぞれのビューアで開きます。
 
-- 管理者権限は不要です（既定は「自分だけにインストール」で、`%LOCALAPPDATA%\Programs\OfficeViewers` に入ります）。
-  インストーラーの最初の画面で「すべてのユーザー」を選ぶと `C:\Program Files\OfficeViewers` に入ります。
+- 管理者権限は不要です（既定は「自分だけにインストール」で、`%LOCALAPPDATA%\Programs\PXDViewers` に入ります）。
+  インストーラーの最初の画面で「すべてのユーザー」を選ぶと `C:\Program Files\PXDViewers` に入ります。
 - アンインストールは「設定 → アプリ」から行えます。PATH と関連付けも元に戻ります。
 - **Microsoft Office がインストール済みの PC で、Office を「常に使う」アプリとして選んでいる場合**は、
   Windows の仕様により、インストーラーから既定のアプリを書き換えることはできません。その場合は次のどちらかを行ってください。
   - ファイルを右クリック →「プログラムから開く」→「別のプログラムを選択」→ ビューアを選び、「常にこのアプリを使う」にチェックを入れる
   - 「設定 → アプリ → 既定のアプリ」で「PPTX ビューア (pptview)」などを選び、拡張子ごとに設定する
-- インストールせずに使いたい場合は、`OfficeViewers-<バージョン>-windows-x64-portable.zip` を展開して EXE をそのまま実行してください。
+- インストールせずに使いたい場合は、`PXDViewers-<バージョン>-windows-x64-portable.zip` を展開して EXE をそのまま実行してください。
 
 ## ビルド
 
@@ -38,10 +40,10 @@ cargo build --release --manifest-path docx-viewer/Cargo.toml
 
 Linux では docx-viewer に `libwebkit2gtk-4.1-dev libgtk-3-dev` が必要です。
 
-インストーラーは [Inno Setup 6](https://jrsoftware.org/isinfo.php) で作ります（`installer/OfficeViewers.iss`）。
+インストーラーは [Inno Setup 6](https://jrsoftware.org/isinfo.php) で作ります（`installer/PXDViewers.iss`）。
 
 ```
-iscc /DAppVersion=1.0.0 /DNumVersion=1.0.0.0 /DBinDir=C:\path\to\exes installer\OfficeViewers.iss
+iscc /DAppVersion=1.0.0 /DNumVersion=1.0.0.0 /DBinDir=C:\path\to\exes installer\PXDViewers.iss
 ```
 
 ## 自動ビルド（GitHub Actions）
@@ -69,8 +71,20 @@ iscc /DAppVersion=1.0.0 /DNumVersion=1.0.0.0 /DBinDir=C:\path\to\exes installer\
 pptview/        PPTX ビューア
 xlsx-viewer/    XLSX ビューア
 docx-viewer/    DOCX ビューア
-installer/      Inno Setup スクリプト、ファイルの種類のアイコン、インストーラーのテスト
+installer/      Inno Setup スクリプト、アイコン、インストーラーのテスト
+scripts/        CI 用のサンプル文書の生成、第三者ライセンス一覧の生成
 .github/        GitHub Actions
 ```
 
 3 つのアプリは、もともと別々のリポジトリで開発していたものを、コミット履歴ごとこのリポジトリにまとめました。
+
+## ライセンス
+
+© Absolute-Value — [Creative Commons 表示 - 改変禁止 4.0 国際（CC BY-ND 4.0）](https://creativecommons.org/licenses/by-nd/4.0/deed.ja)。全文は [LICENSE.txt](LICENSE.txt) を参照してください。
+
+- 改変していないもの（EXE・インストーラーを含む）は、個人・業務を問わず無料で使用・再配布できます。
+  再配布するときは、作者名（Absolute-Value）と、このリポジトリの URL・ライセンスを明記してください。
+- 改変したものを配布することはできません。
+- EXE に含まれる第三者のライブラリ等は、それぞれのライセンスに従います（配布物の `THIRD_PARTY_LICENSES.txt` に記載しています）。
+
+Microsoft、PowerPoint、Excel、Word は Microsoft グループ各社の商標です。本ソフトウェアは Microsoft と提携・関係するものではありません。

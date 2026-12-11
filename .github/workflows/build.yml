@@ -52,14 +52,35 @@ jobs:
           echo "numeric=$NUM" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG version=$VERSION numeric=$NUM"
 
+  licenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - name: Third-party license notices
+        run: python3 scripts/third-party-licenses.py THIRD_PARTY_LICENSES.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: licenses
+          path: THIRD_PARTY_LICENSES.txt
+
   windows:
-    needs: version
+    needs: [version, licenses]
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
       NUMVERSION: ${{ needs.version.outputs.numeric }}
+      PXD_VERSION: ${{ needs.version.outputs.version }}
+      PXD_NUMVERSION: ${{ needs.version.outputs.numeric }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: licenses
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
@@ -77,7 +98,7 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           New-Item -ItemType Directory -Force dist, out | Out-Null
-          Copy-Item pptview/target/release/pptview.exe, xlsx-viewer/target/release/xlsx-viewer.exe, docx-viewer/target/release/docx-viewer.exe dist/
+          Copy-Item pptview/target/release/pptview.exe, xlsx-viewer/target/release/xlsx-viewer.exe, docx-viewer/target/release/docx-viewer.exe, THIRD_PARTY_LICENSES.txt dist/
           Get-ChildItem dist | Format-Table Name, @{n='KB';e={[int]($_.Length/1KB)}}
 
       - name: Install Inno Setup
@@ -91,25 +112,24 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          & $env:ISCC "/DAppVersion=$env:VERSION" "/DNumVersion=$env:NUMVERSION" "/DBinDir=$PWD\dist" "/DOutDir=$PWD\out" installer\OfficeViewers.iss
+          & $env:ISCC "/DAppVersion=$env:VERSION" "/DNumVersion=$env:NUMVERSION" "/DBinDir=$PWD\dist" "/DOutDir=$PWD\out" installer\PXDViewers.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Portable zip
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force pkg/OfficeViewers | Out-Null
-          Copy-Item dist/*.exe, README.md pkg/OfficeViewers/
-          Compress-Archive -Path pkg/OfficeViewers -DestinationPath "out/OfficeViewers-$env:VERSION-windows-x64-portable.zip" -Force
+          New-Item -ItemType Directory -Force pkg/PXDViewers | Out-Null
+          Copy-Item dist/*.exe, dist/THIRD_PARTY_LICENSES.txt, README.md, LICENSE.txt pkg/PXDViewers/
+          Compress-Archive -Path pkg/PXDViewers -DestinationPath "out/PXDViewers-$env:VERSION-windows-x64-portable.zip" -Force
           Get-ChildItem out | Format-Table Name, @{n='KB';e={[int]($_.Length/1KB)}}
 
       - name: Test installer
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force samples | Out-Null
-          Copy-Item pptview/dist/sample.pptx samples/sample.pptx
-          Copy-Item xlsx-viewer/testdata/sample.xlsx samples/sample.xlsx
-          Copy-Item docx-viewer/testdata/sample1.docx samples/sample.docx
-          $setup = (Get-ChildItem out/OfficeViewers-Setup-*.exe).FullName
+          python -m pip install --quiet python-pptx python-docx openpyxl
+          python scripts/make-samples.py samples
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $setup = (Get-ChildItem out/PXDViewers-Setup-*.exe).FullName
           pwsh installer/test-installer.ps1 -Setup $setup -Mode CurrentUser -SampleDir samples
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pwsh installer/test-installer.ps1 -Setup $setup -Mode AllUsers -SampleDir samples
@@ -121,13 +141,18 @@ jobs:
           path: out/*
 
   linux:
-    needs: version
+    needs: [version, licenses]
     # 22.04: an older glibc, so the binaries also run on older distributions
     runs-on: ubuntu-22.04
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      PXD_VERSION: ${{ needs.version.outputs.version }}
+      PXD_NUMVERSION: ${{ needs.version.outputs.numeric }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: licenses
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -147,21 +172,29 @@ jobs:
             cargo build --release --locked --manifest-path "$c/Cargo.toml"
           done
 
+      - name: Unit tests
+        run: |
+          for c in pptview xlsx-viewer docx-viewer; do
+            cargo test --release --locked --manifest-path "$c/Cargo.toml"
+          done
+
       - name: Smoke test
         run: |
-          ./pptview/target/release/pptview pptview/dist/sample.pptx --png out-png --width 960
+          python3 -m pip install --quiet python-pptx python-docx openpyxl
+          python3 scripts/make-samples.py samples
+          ./pptview/target/release/pptview samples/sample.pptx --png out-png --width 960
           test "$(ls out-png/*.png | wc -l)" -ge 1
-          for f in docx-viewer/testdata/*.docx; do
+          for f in samples/*.docx; do
             ./docx-viewer/target/release/docx-viewer --html "/tmp/$(basename "$f").html" "$f"
             test -s "/tmp/$(basename "$f").html"
           done
 
       - name: Package
         run: |
-          mkdir -p out pkg/OfficeViewers
-          cp pptview/target/release/pptview xlsx-viewer/target/release/xlsx-viewer docx-viewer/target/release/docx-viewer README.md pkg/OfficeViewers/
-          tar -C pkg -czf "out/OfficeViewers-${VERSION}-linux-x64.tar.gz" OfficeViewers
-          ls -la out pkg/OfficeViewers
+          mkdir -p out pkg/PXDViewers
+          cp pptview/target/release/pptview xlsx-viewer/target/release/xlsx-viewer docx-viewer/target/release/docx-viewer README.md LICENSE.txt THIRD_PARTY_LICENSES.txt pkg/PXDViewers/
+          tar -C pkg -czf "out/PXDViewers-${VERSION}-linux-x64.tar.gz" PXDViewers
+          ls -la out pkg/PXDViewers
 
       - uses: actions/upload-artifact@v7
         with:
@@ -191,17 +224,17 @@ jobs:
         run: |
           ls -la out
           cat > notes.md <<'EOF'
-          軽量な Office ファイルビューア 3 点セット（閲覧専用）です。
+          軽量な pptx / xlsx / docx ビューア 3 点セット（閲覧専用）です。作者: Absolute-Value / ライセンス: CC BY-ND 4.0
 
           | ファイル | 内容 |
           |---|---|
-          | `OfficeViewers-Setup-*.exe` | **Windows インストーラー（おすすめ）**。pptview / xlsx-viewer / docx-viewer をまとめてインストールし、PATH への追加と .pptx / .xlsx / .docx の関連付けを行います。管理者権限は不要です |
-          | `OfficeViewers-*-windows-x64-portable.zip` | Windows 版の EXE 3 つ（インストール不要） |
-          | `OfficeViewers-*-linux-x64.tar.gz` | Linux 版（docx-viewer は libwebkit2gtk-4.1 が必要） |
+          | `PXDViewers-Setup-*.exe` | **Windows インストーラー（おすすめ）**。pptview / xlsx-viewer / docx-viewer をまとめてインストールし、PATH への追加と .pptx / .xlsx / .docx の関連付けを行います。管理者権限は不要です |
+          | `PXDViewers-*-windows-x64-portable.zip` | Windows 版の EXE 3 つ（インストール不要） |
+          | `PXDViewers-*-linux-x64.tar.gz` | Linux 版（docx-viewer は libwebkit2gtk-4.1 が必要） |
           EOF
           gh release create "$TAG" out/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Office Viewers $TAG" \
+            --title "PXD Viewers $TAG" \
             --notes-file notes.md \
             --generate-notes

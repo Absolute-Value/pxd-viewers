@@ -5,10 +5,12 @@ mod fonts;
 mod metafile;
 mod numfmt;
 mod shape;
+mod soft;
+mod window;
 mod xlsx;
 mod xml;
 
-use eframe::egui::{
+use egui::{
     self, emath::Rot2, text::LayoutJob, Align, Color32, FontFamily, FontId, Galley, Pos2, Rect,
     Sense, Shape, Stroke, TextFormat, Vec2,
 };
@@ -24,30 +26,29 @@ const HDR_LINE: Color32 = Color32::from_rgb(200, 200, 200);
 const HDR_SEL: Color32 = Color32::from_rgb(210, 210, 210);
 const SEL: Color32 = Color32::from_rgb(16, 124, 65);
 const EXTRA_ROWS: u32 = 300;
+const AUTHOR: &str = "Absolute-Value";
+const URL: &str = "https://github.com/Absolute-Value/pxd-viewers";
+
+/// Version shown to users: the release version when built by CI, else the crate version.
+fn version() -> &'static str {
+    option_env!("PXD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+}
 const EXTRA_COLS: u32 = 40;
 
-fn main() -> eframe::Result {
+fn main() {
     let path = std::env::args_os().nth(1).map(PathBuf::from);
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1200.0, 800.0])
-            .with_drag_and_drop(true)
-            .with_title("xlsx viewer"),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "xlsx viewer",
-        options,
-        Box::new(move |cc| {
-            let mut app = App::new();
-            app.fonts.apply(&cc.egui_ctx);
-            cc.egui_ctx.set_visuals(egui::Visuals::light());
-            if let Some(p) = path {
-                app.open(p);
-            }
-            Ok(Box::new(app))
-        }),
-    )
+    let ctx = egui::Context::default();
+    let mut app = App::new();
+    app.fonts.apply(&ctx);
+    ctx.set_visuals(egui::Visuals::light());
+    if let Some(p) = path {
+        app.open(p);
+    }
+    let opts = window::Options { title: "xlsx viewer".into(), size: [1200.0, 800.0] };
+    if let Err(e) = window::run(opts, ctx, app) {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
 }
 
 /// Pixel geometry of a sheet at 100% zoom.
@@ -256,8 +257,8 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+impl window::App for App {
+    fn update(&mut self, ctx: &egui::Context) {
         // file drop
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
         if let Some(p) = dropped.into_iter().next() {
@@ -284,12 +285,19 @@ impl eframe::App for App {
             .frame(egui::Frame::NONE.fill(Color32::WHITE))
             .show(ctx, |ui| {
                 if self.wb.is_none() {
-                    ui.centered_and_justified(|ui| {
-                        let msg = match &self.error {
-                            Some(e) => format!("エラー: {e}"),
-                            None => "xlsx ファイルをここにドラッグ＆ドロップ、または「開く」をクリック".into(),
-                        };
+                    let msg = match &self.error {
+                        Some(e) => format!("エラー: {e}"),
+                        None => "xlsx ファイルをここにドラッグ＆ドロップ、または「開く」をクリック".into(),
+                    };
+                    ui.vertical_centered(|ui| {
+                        ui.add_space((ui.available_height() / 2.0 - 70.0).max(0.0));
+                        ui.label(egui::RichText::new(format!("xlsx-viewer {}", version())).size(22.0).strong());
+                        ui.add_space(8.0);
                         ui.label(msg);
+                        ui.add_space(24.0);
+                        ui.label(format!("PXD Viewers  ©  {AUTHOR}"));
+                        ui.hyperlink(URL);
+                        ui.label(egui::RichText::new("License: CC BY-ND 4.0").small().weak());
                     });
                     return;
                 }
@@ -313,6 +321,8 @@ impl App {
                 ui.label(p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
             }
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                ui.hyperlink_to(format!("© {AUTHOR}"), URL).on_hover_text(format!("PXD Viewers {}\n{URL}\nLicense: CC BY-ND 4.0", version()));
+                ui.separator();
                 if let Some(wb) = &self.wb {
                     let sz = wb.loaded.get(self.sheet).and_then(|s| s.as_ref()).map(|s| s.zoom).unwrap_or(1.0);
                     let pct = (sz * self.user_zoom * 100.0).round();

@@ -19,8 +19,10 @@ fn toolbar(name: &str) -> String {
 <span class=\"name\">{}</span><span class=\"sp\"></span><span class=\"info\" id=\"info\"></span>\
 <button id=\"b-zout\" title=\"縮小 (Ctrl+-)\">−</button><span class=\"info\" id=\"zoom\">100%</span>\
 <button id=\"b-zin\" title=\"拡大 (Ctrl++)\">＋</button><button id=\"b-100\">100%</button>\
-<button id=\"b-fit\">幅に合わせる</button><button id=\"b-print\" title=\"印刷 / PDF (Ctrl+P)\">印刷</button></div>",
-        esc(name)
+<button id=\"b-fit\">幅に合わせる</button><button id=\"b-print\" title=\"印刷 / PDF (Ctrl+P)\">印刷</button>\
+<a class=\"hl credit\" href=\"{URL}\" title=\"PXD Viewers {ver}&#10;{URL}&#10;License: CC BY-ND 4.0\">© {AUTHOR}</a></div>",
+        esc(name),
+        ver = version()
     )
 }
 
@@ -44,13 +46,24 @@ pub fn render_html(docx: &[u8], name: &str) -> Result<String, String> {
     ))
 }
 
+pub const AUTHOR: &str = "Absolute-Value";
+pub const URL: &str = "https://github.com/Absolute-Value/pxd-viewers";
+
+/// Version shown to users: the release version when built by CI, else the crate version.
+pub fn version() -> &'static str {
+    option_env!("PXD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+}
+
 /// Start screen shown when no file was given.
 pub fn welcome_html(message: Option<&str>) -> String {
     let msg = message.map(|m| format!("<p class=\"err\">{}</p>", esc(m))).unwrap_or_default();
     format!(
         "<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>DOCX Viewer</title><style>{CSS}</style></head><body>{tb}\
-<div id=\"viewport\"><div id=\"pages\"></div></div><div class=\"welcome\"><div class=\"drop\"><b>DOCX Viewer</b>\
-.docx ファイルをここにドロップ<br>または「開く」(Ctrl+O)を押してください{msg}</div></div><script>{JS}</script></body></html>",
-        tb = toolbar("")
+<div id=\"viewport\"><div id=\"pages\"></div></div><div class=\"welcome\"><div class=\"drop\"><b>docx-viewer {ver}</b>\
+.docx ファイルをここにドロップ<br>または「開く」(Ctrl+O)を押してください{msg}\
+<div class=\"about\">PXD Viewers &nbsp;©&nbsp; {AUTHOR}<br><a class=\"hl\" href=\"{URL}\">{URL}</a><br><small>License: CC BY-ND 4.0</small></div>\
+</div></div><script>{JS}</script></body></html>",
+        tb = toolbar(""),
+        ver = version()
     )
 }
