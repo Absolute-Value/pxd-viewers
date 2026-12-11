@@ -105,10 +105,9 @@ jobs:
       - name: Test installer
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force samples | Out-Null
-          Copy-Item pptview/dist/sample.pptx samples/sample.pptx
-          Copy-Item xlsx-viewer/testdata/sample.xlsx samples/sample.xlsx
-          Copy-Item docx-viewer/testdata/sample1.docx samples/sample.docx
+          python -m pip install --quiet python-pptx python-docx openpyxl
+          python scripts/make-samples.py samples
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $setup = (Get-ChildItem out/OfficeViewers-Setup-*.exe).FullName
           pwsh installer/test-installer.ps1 -Setup $setup -Mode CurrentUser -SampleDir samples
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -155,9 +154,11 @@ jobs:
 
       - name: Smoke test
         run: |
-          ./pptview/target/release/pptview pptview/dist/sample.pptx --png out-png --width 960
+          python3 -m pip install --quiet python-pptx python-docx openpyxl
+          python3 scripts/make-samples.py samples
+          ./pptview/target/release/pptview samples/sample.pptx --png out-png --width 960
           test "$(ls out-png/*.png | wc -l)" -ge 1
-          for f in docx-viewer/testdata/*.docx; do
+          for f in samples/*.docx; do
             ./docx-viewer/target/release/docx-viewer --html "/tmp/$(basename "$f").html" "$f"
             test -s "/tmp/$(basename "$f").html"
           done
