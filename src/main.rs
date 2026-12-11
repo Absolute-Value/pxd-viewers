@@ -2,6 +2,7 @@
 
 mod chart;
 mod fonts;
+mod metafile;
 mod numfmt;
 mod shape;
 mod xlsx;

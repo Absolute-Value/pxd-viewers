@@ -9,6 +9,9 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 rfd = "0.18.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Graphics_GdiPlus", "Win32_UI_Shell"] }
+
 [profile.release]
 opt-level = "s"
 lto = true

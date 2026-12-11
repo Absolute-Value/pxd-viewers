@@ -365,8 +365,11 @@ fn read_bytes<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str) -> Option<
     Some(buf)
 }
 
-/// Decode PNG/JPEG/GIF/BMP into an RGBA image (large images are reduced to 4096px).
+/// Decode PNG/JPEG/GIF/BMP (and EMF/WMF/TIFF on Windows) into an RGBA image (large images are reduced to 4096px).
 fn decode_image(bytes: &[u8]) -> Option<Arc<eframe::egui::ColorImage>> {
+    if crate::metafile::is_platform_format(bytes) {
+        return crate::metafile::decode(bytes).map(Arc::new);
+    }
     let img = image::load_from_memory(bytes).ok()?;
     let img = if img.width() > 4096 || img.height() > 4096 { img.thumbnail(4096, 4096) } else { img };
     let rgba = img.to_rgba8();
