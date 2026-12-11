@@ -28,15 +28,7 @@ cargo build --release --no-default-features   # converter only (no GUI dependenc
 
 ## Releases (GitHub Actions)
 
-Pushing a tag that starts with `v` builds the Windows and Linux versions and publishes them on GitHub Releases
-(`.github/workflows/release.yml`).
-
-```
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-Running the workflow by hand from the Actions tab only builds; the files are kept as artifacts of that run.
+Built together with the other viewers and the Windows installer by `.github/workflows/build.yml` at the repository root (see [../README.md](../README.md)).
 
 ## How it works
 
