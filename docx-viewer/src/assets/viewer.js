@@ -529,12 +529,13 @@
 
   const btn = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
   btn("b-open", openFile);
+  btn("b-open2", openFile);
   btn("b-zout", () => setZoom(zoom / 1.1));
   btn("b-zin", () => setZoom(zoom * 1.1));
   btn("b-fit", fitWidth);
   btn("b-100", () => setZoom(1));
   btn("b-print", () => window.print());
-  if (!window.ipc) { const b = document.getElementById("b-open"); if (b) b.style.display = "none"; }
+  if (!window.ipc) for (const id of ["b-open", "b-open2"]) { const b = document.getElementById(id); if (b) b.style.display = "none"; }
 
   document.addEventListener("keydown", (e) => {
     const mod = e.ctrlKey || e.metaKey;

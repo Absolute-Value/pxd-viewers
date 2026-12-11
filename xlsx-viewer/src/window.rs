@@ -65,6 +65,14 @@ impl<A: App> Runner<A> {
         }
         self.raster.free_textures(&out.textures_delta);
 
+        // the only window command the app sends
+        if let Some(vo) = out.viewport_output.get(&ViewportId::ROOT) {
+            for cmd in &vo.commands {
+                if let egui::ViewportCommand::Title(t) = cmd {
+                    g.window.set_title(t);
+                }
+            }
+        }
         let delay = out.viewport_output.get(&ViewportId::ROOT).map(|v| v.repaint_delay).unwrap_or(Duration::MAX);
         if delay.is_zero() {
             g.window.request_redraw();

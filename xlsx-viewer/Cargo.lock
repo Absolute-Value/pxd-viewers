@@ -2725,6 +2725,7 @@ dependencies = [
  "egui",
  "egui-winit",
  "image",
+ "memmap2",
  "rfd",
  "softbuffer",
  "windows-sys 0.61.2",

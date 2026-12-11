@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 cosmic-text = "0.19.0"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
+rfd = "0.18.0"
 roxmltree = "0.21.2"
 softbuffer = "0.4.8"
 swash = "0.2.10"

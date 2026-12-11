@@ -1,25 +1,39 @@
-html, body { margin: 0; padding: 0; background: #e3e3e3; height: 100%; }
-body { font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", sans-serif; }
+:root {
+  --desk: #DDE2E6; --paper: #FFFFFF; --ink: #22303C; --muted: #5B6873; --rule: #C3CBD2; --hover: #EEF1F3;
+  --accent: #3B5BA9; --error: #A33A2B;
+  --ui-font: "BIZ UDPGothic", "Noto Sans CJK JP", "IPAPGothic", sans-serif;
+}
+html, body { margin: 0; padding: 0; background: var(--desk); height: 100%; }
+body { font-family: var(--ui-font); color: var(--ink); }
 
+/* toolbar: docs/design.md */
 #toolbar {
-  position: fixed; top: 0; left: 0; right: 0; height: 38px; z-index: 1000;
-  display: flex; align-items: center; gap: 6px; padding: 0 10px; box-sizing: border-box;
-  background: #2b579a; color: #fff; font-size: 13px; user-select: none;
+  position: fixed; top: 0; left: 0; right: 0; height: 36px; z-index: 1000;
+  display: flex; align-items: center; gap: 6px; padding: 0 10px 0 0; box-sizing: border-box;
+  background: var(--paper); color: var(--ink); border-bottom: 1px solid var(--rule);
+  font: 13px/1 var(--ui-font); user-select: none;
 }
-#toolbar .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45vw; }
+#toolbar .mark {
+  align-self: stretch; display: flex; align-items: center; padding: 0 10px 0 12px;
+  border-left: 4px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 15px;
+}
+#toolbar .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
 #toolbar .sp { flex: 1; }
-#toolbar button {
-  background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 4px;
-  height: 26px; min-width: 28px; padding: 0 9px; font: inherit; cursor: pointer;
+/* nothing to zoom or print before a file is open */
+#toolbar.empty #info, #toolbar.empty .grp, #toolbar.empty #b-100, #toolbar.empty #b-fit, #toolbar.empty #b-print { display: none; }
+#toolbar .grp { display: flex; align-items: center; gap: 2px; }
+#toolbar button, .welcome button {
+  background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px;
+  height: 26px; min-width: 28px; padding: 0 10px; font: inherit; cursor: pointer;
 }
-#toolbar button:hover { background: rgba(255,255,255,.28); }
-#toolbar .credit { color: inherit; opacity: .85; text-decoration: none; margin-left: 6px; white-space: nowrap; }
-#toolbar .credit:hover { opacity: 1; text-decoration: underline; }
-.drop .about { margin-top: 22px; font-size: 13px; opacity: .8; line-height: 1.6; }
-#toolbar .info { opacity: .9; min-width: 64px; text-align: center; }
-#viewport { position: absolute; top: 38px; left: 0; right: 0; bottom: 0; overflow: auto; }
+#toolbar button:hover { background: var(--hover); }
+#toolbar button:focus-visible, .welcome button:focus-visible, a.hl:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#toolbar .info { color: var(--muted); min-width: 52px; text-align: center; }
+#toolbar .credit { color: var(--muted); font-size: 12px; text-decoration: none; margin-left: 4px; white-space: nowrap; }
+#toolbar .credit:hover { color: var(--ink); text-decoration: underline; }
+#viewport { position: absolute; top: 36px; left: 0; right: 0; bottom: 0; overflow: auto; }
 #pages { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0 40px; min-width: min-content; }
-#loading { position: fixed; inset: 38px 0 0 0; display: flex; align-items: center; justify-content: center; color: #555; font-size: 14px; }
+#loading { position: fixed; inset: 36px 0 0 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
 
 /* ------------------------------------------------------------- pages */
 .page {
@@ -83,14 +97,21 @@ ruby rt { font-size: 50%; }
 .endnotes { display: contents; }
 
 /* ------------------------------------------------------------- welcome / errors */
-.welcome { position: fixed; inset: 38px 0 0 0; display: flex; align-items: center; justify-content: center; }
-.drop {
-  border: 2px dashed #8aa6cf; border-radius: 14px; padding: 48px 64px; text-align: center; color: #34507a; background: #f4f7fc;
-  font-size: 15px; line-height: 1.8;
+.welcome { position: fixed; inset: 36px 0 0 0; display: flex; align-items: center; justify-content: center; background: var(--paper); }
+.welcome.over, .welcome:has(.drop.over) { box-shadow: inset 0 0 0 3px var(--accent); }
+.drop { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 34em; padding: 0 24px; font-size: 14px; line-height: 1.7; }
+.drop .mark-lg {
+  width: 64px; height: 64px; border-radius: 12px; background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700;
 }
-.drop b { font-size: 20px; display: block; margin-bottom: 6px; }
-.drop.over { background: #e2ebf8; }
-.err { color: #a00; white-space: pre-wrap; }
+.drop h1 { font-size: 22px; font-weight: 700; margin: 18px 0 4px; }
+.drop h1 .ver { font-size: 13px; font-weight: 400; color: var(--muted); }
+.drop p { margin: 0; }
+.drop button.primary { margin-top: 20px; height: 34px; padding: 0 18px; border: 0; background: var(--accent); color: #fff; font-weight: 700; }
+.drop button.primary:hover { filter: brightness(1.08); }
+.drop .about { margin-top: 40px; font-size: 12px; color: var(--muted); line-height: 1.8; }
+.drop .about a { color: var(--muted); text-decoration: underline; }
+.err { color: var(--error); white-space: pre-wrap; margin-top: 10px !important; }
 
 @media print {
   #toolbar, #loading { display: none !important; }

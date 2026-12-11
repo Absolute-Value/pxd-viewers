@@ -56,8 +56,8 @@ mod gui {
 
     fn render_bytes(bytes: &[u8], name: &str) -> (String, String) {
         match docx_viewer::render_html(bytes, name) {
-            Ok(h) => (format!("{name} - DOCX Viewer"), h),
-            Err(e) => ("DOCX Viewer".into(), docx_viewer::welcome_html(Some(&format!("{name}: {e}")))),
+            Ok(h) => (format!("{name} - docx-viewer"), h),
+            Err(e) => ("docx-viewer".into(), docx_viewer::welcome_html(Some(&format!("{name}: {e}")))),
         }
     }
 
@@ -65,7 +65,7 @@ mod gui {
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         match std::fs::read(p) {
             Ok(b) => render_bytes(&b, &name),
-            Err(e) => ("DOCX Viewer".into(), docx_viewer::welcome_html(Some(&format!("{}: {e}", p.display())))),
+            Err(e) => ("docx-viewer".into(), docx_viewer::welcome_html(Some(&format!("{}: {e}", p.display())))),
         }
     }
 
@@ -83,7 +83,7 @@ mod gui {
         let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
         let (title, html) = match &file {
             Some(p) => render_path(p),
-            None => ("DOCX Viewer".into(), docx_viewer::welcome_html(None)),
+            None => ("docx-viewer".into(), docx_viewer::welcome_html(None)),
         };
         let builder = WindowBuilder::new()
             .with_title(&title)
