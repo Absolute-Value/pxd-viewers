@@ -93,7 +93,18 @@ mod gui {
 
         let proxy_ipc = event_loop.create_proxy();
         let proxy_drop = event_loop.create_proxy();
-        let builder = WebViewBuilder::new()
+        // WebView2 keeps its profile next to the exe by default, which is not writable
+        // when installed under Program Files. Keep it in %LOCALAPPDATA% instead.
+        #[cfg(target_os = "windows")]
+        let mut web_context = wry::WebContext::new(
+            std::env::var_os("LOCALAPPDATA")
+                .map(|d| PathBuf::from(d).join("docx-viewer").join("WebView2")),
+        );
+        #[cfg(target_os = "windows")]
+        let builder = WebViewBuilder::new_with_web_context(&mut web_context);
+        #[cfg(not(target_os = "windows"))]
+        let builder = WebViewBuilder::new();
+        let builder = builder
             .with_html(html)
             .with_devtools(cfg!(debug_assertions))
             .with_ipc_handler(move |req: wry::http::Request<String>| {
