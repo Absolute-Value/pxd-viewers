@@ -39,3 +39,9 @@ GPU もランタイムも不要で、`pptview.exe` 1つ（約 4MB）で動きま
 cargo build --release                                     # 今の OS 向け
 cargo build --release --target x86_64-pc-windows-gnu      # Windows 向け（mingw-w64 が必要）
 ```
+
+## 自動ビルド（GitHub Actions）
+- main への push とプルリクエスト：Windows 版をビルドし、Linux でサンプルを描画して動作確認します。
+  成果物は Actions の実行結果ページからダウンロードできます。
+- `v` で始まるタグ（例：`git tag v0.1.0 && git push origin v0.1.0`）を push すると、
+  `pptview-win64.zip` を添付した GitHub Release を自動で作ります。
