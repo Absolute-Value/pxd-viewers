@@ -1,7 +1,7 @@
 //! DrawingML charts: model, parsing (from chartN.xml) and rendering.
 
 use crate::xml::Node;
-use eframe::egui::{
+use egui::{
     self, epaint::TextShape, Color32, FontFamily, FontId, Galley, Mesh, Painter, Pos2, Rect,
     Shape, Stroke, Vec2,
 };

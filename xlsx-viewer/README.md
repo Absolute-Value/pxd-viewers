@@ -50,4 +50,6 @@ cargo build --release                                   # このOS向け
 cargo build --release --target x86_64-pc-windows-gnu    # Linuxから Windows向け (要 mingw-w64)
 ```
 
-構成: `src/xlsx.rs`（読み込み）, `src/numfmt.rs`（表示形式）, `src/fonts.rs`（フォント解決）, `src/main.rs`（描画）, `src/xml.rs`（XMLパーサ）
+構成: `src/xlsx.rs`（読み込み）, `src/numfmt.rs`（表示形式）, `src/fonts.rs`（フォント解決）, `src/main.rs`（描画）, `src/xml.rs`（XMLパーサ）, `src/window.rs`（ウィンドウ）, `src/soft.rs`（CPU描画）
+
+画面は egui で組み立て、egui が出力する三角形を `src/soft.rs` が CPU で画素に描き、softbuffer でウィンドウに表示します（pptview と同じ winit + softbuffer 構成）。GPU や OpenGL は使わないため、GPU ドライバーのない仮想マシンやリモートデスクトップでも動きます。

@@ -51,7 +51,7 @@ $cmd = DefaultOf "$classes\OfficeViewers.Presentation\shell\open\command"
 Check ($cmd -eq "`"$dir\pptview.exe`" `"%1`"") "open command: $cmd"
 
 # Start each viewer with a sample file; it should still be running after a few seconds.
-# (Informational only: CI runners have no real display/GPU, so a failure here is reported, not fatal.)
+# (All three draw without a GPU, so they also run on CI machines.)
 $samples = @{
     'pptview.exe' = Join-Path $SampleDir 'sample.pptx'
     'xlsx-viewer.exe' = Join-Path $SampleDir 'sample.xlsx'
@@ -62,9 +62,10 @@ foreach ($exe in $samples.Keys) {
     $proc = Start-Process -FilePath (Join-Path $dir $exe) -ArgumentList "`"$file`"" -PassThru
     Start-Sleep -Seconds 8
     if ($proc.HasExited) {
-        Write-Host "  WARN $exe exited early (code $($proc.ExitCode))"
+        Check $false "$exe is running (exited with code $($proc.ExitCode))"
     } else {
-        Write-Host "  OK   $exe is running"
+        $proc.Refresh()
+        Check $true "$exe is running (working set $([int]($proc.WorkingSet64 / 1MB)) MB)"
         Stop-Process -Id $proc.Id -Force
     }
 }

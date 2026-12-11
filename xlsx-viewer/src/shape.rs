@@ -3,7 +3,7 @@
 
 use crate::chart::{color_of, Anchor, PicRef, ThemeColors};
 use crate::xml::Node;
-use eframe::egui::{
+use egui::{
     self, epaint::TextShape, text::LayoutJob, Align, Color32, FontFamily, FontId, Mesh, Painter,
     Pos2, Rect, Shape, Stroke, TextFormat, Vec2,
 };

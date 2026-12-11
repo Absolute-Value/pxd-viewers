@@ -6,7 +6,7 @@ Office や LibreOffice は不要です。どの EXE もランタイムなしで�
 | アプリ | 対象 | EXE のサイズ（目安） | 表示の仕組み | 詳細 |
 |---|---|---|---|---|
 | `pptview.exe` | .pptx / .pptm / .ppsx | 約 4 MB | 自前描画（tiny-skia、GPU 不要） | [pptview/README.md](pptview/README.md) |
-| `xlsx-viewer.exe` | .xlsx / .xlsm | 約 4 MB | egui（OpenGL） | [xlsx-viewer/README.md](xlsx-viewer/README.md) |
+| `xlsx-viewer.exe` | .xlsx / .xlsm | 約 4 MB | egui の描画結果を CPU で描画（GPU 不要） | [xlsx-viewer/README.md](xlsx-viewer/README.md) |
 | `docx-viewer.exe` | .docx / .docm | 約 1 MB | OS 内蔵の WebView2（Windows 10/11 に標準搭載） | [docx-viewer/README.md](docx-viewer/README.md) |
 
 ## インストール（Windows 10 / 11）

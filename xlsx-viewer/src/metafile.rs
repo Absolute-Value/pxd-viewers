@@ -4,7 +4,7 @@
 //! for legacy metafiles, so the result matches Excel. Elsewhere they are
 //! not decoded and the caller shows a placeholder.
 
-use eframe::egui::ColorImage;
+use egui::ColorImage;
 
 /// Rough check for formats that only the platform decoder handles.
 pub fn is_platform_format(bytes: &[u8]) -> bool {

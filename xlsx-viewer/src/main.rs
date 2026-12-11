@@ -5,10 +5,12 @@ mod fonts;
 mod metafile;
 mod numfmt;
 mod shape;
+mod soft;
+mod window;
 mod xlsx;
 mod xml;
 
-use eframe::egui::{
+use egui::{
     self, emath::Rot2, text::LayoutJob, Align, Color32, FontFamily, FontId, Galley, Pos2, Rect,
     Sense, Shape, Stroke, TextFormat, Vec2,
 };
@@ -26,28 +28,20 @@ const SEL: Color32 = Color32::from_rgb(16, 124, 65);
 const EXTRA_ROWS: u32 = 300;
 const EXTRA_COLS: u32 = 40;
 
-fn main() -> eframe::Result {
+fn main() {
     let path = std::env::args_os().nth(1).map(PathBuf::from);
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1200.0, 800.0])
-            .with_drag_and_drop(true)
-            .with_title("xlsx viewer"),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "xlsx viewer",
-        options,
-        Box::new(move |cc| {
-            let mut app = App::new();
-            app.fonts.apply(&cc.egui_ctx);
-            cc.egui_ctx.set_visuals(egui::Visuals::light());
-            if let Some(p) = path {
-                app.open(p);
-            }
-            Ok(Box::new(app))
-        }),
-    )
+    let ctx = egui::Context::default();
+    let mut app = App::new();
+    app.fonts.apply(&ctx);
+    ctx.set_visuals(egui::Visuals::light());
+    if let Some(p) = path {
+        app.open(p);
+    }
+    let opts = window::Options { title: "xlsx viewer".into(), size: [1200.0, 800.0] };
+    if let Err(e) = window::run(opts, ctx, app) {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
 }
 
 /// Pixel geometry of a sheet at 100% zoom.
@@ -256,8 +250,8 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+impl window::App for App {
+    fn update(&mut self, ctx: &egui::Context) {
         // file drop
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
         if let Some(p) = dropped.into_iter().next() {

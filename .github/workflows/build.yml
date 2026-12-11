@@ -147,6 +147,12 @@ jobs:
             cargo build --release --locked --manifest-path "$c/Cargo.toml"
           done
 
+      - name: Unit tests
+        run: |
+          for c in pptview xlsx-viewer docx-viewer; do
+            cargo test --release --locked --manifest-path "$c/Cargo.toml"
+          done
+
       - name: Smoke test
         run: |
           ./pptview/target/release/pptview pptview/dist/sample.pptx --png out-png --width 960

@@ -1,6 +1,6 @@
 //! Excel number-format engine.
 
-use eframe::egui::Color32;
+use egui::Color32;
 
 /// Built-in number formats (Japanese locale for locale-dependent ids).
 pub fn builtin(id: u32) -> &'static str {

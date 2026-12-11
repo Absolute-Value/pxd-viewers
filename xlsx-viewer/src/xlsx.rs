@@ -1,7 +1,7 @@
 //! xlsx (SpreadsheetML) reader: workbook, shared strings, styles, theme, sheets.
 
 use crate::xml::{decode_ooxml_escapes, Ev, Reader, Tag};
-use eframe::egui::Color32;
+use egui::Color32;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Seek};
 use std::sync::Arc;
@@ -291,7 +291,7 @@ pub struct Picture {
     pub anchor: crate::chart::Anchor,
     pub pic: crate::chart::PicRef,
     /// None when the format cannot be decoded (EMF/WMF/TIFF...)
-    pub image: Option<Arc<eframe::egui::ColorImage>>,
+    pub image: Option<Arc<egui::ColorImage>>,
     pub format: String,
 }
 
@@ -336,7 +336,7 @@ pub struct Workbook {
     zip: zip::ZipArchive<std::io::Cursor<Vec<u8>>>,
     shared: Vec<Value>,
     charts_done: Vec<bool>,
-    images: HashMap<String, Option<Arc<eframe::egui::ColorImage>>>,
+    images: HashMap<String, Option<Arc<egui::ColorImage>>>,
 }
 
 // ---------------------------------------------------------------- helpers
@@ -366,7 +366,7 @@ fn read_bytes<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str) -> Option<
 }
 
 /// Decode PNG/JPEG/GIF/BMP (and EMF/WMF/TIFF on Windows) into an RGBA image (large images are reduced to 4096px).
-fn decode_image(bytes: &[u8]) -> Option<Arc<eframe::egui::ColorImage>> {
+fn decode_image(bytes: &[u8]) -> Option<Arc<egui::ColorImage>> {
     if crate::metafile::is_platform_format(bytes) {
         return crate::metafile::decode(bytes).map(Arc::new);
     }
@@ -374,7 +374,7 @@ fn decode_image(bytes: &[u8]) -> Option<Arc<eframe::egui::ColorImage>> {
     let img = if img.width() > 4096 || img.height() > 4096 { img.thumbnail(4096, 4096) } else { img };
     let rgba = img.to_rgba8();
     let size = [rgba.width() as usize, rgba.height() as usize];
-    Some(Arc::new(eframe::egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw())))
+    Some(Arc::new(egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw())))
 }
 
 fn resolve_path(base_dir: &str, target: &str) -> String {
