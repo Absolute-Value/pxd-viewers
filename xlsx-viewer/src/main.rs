@@ -391,33 +391,42 @@ impl App {
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         let r = ui.max_rect();
         ui.painter().rect_filled(Rect::from_min_size(r.min, egui::vec2(4.0, r.height())), 0.0, ACCENT);
-        ui.horizontal_centered(|ui| {
-            ui.add_space(16.0);
-            ui.label(egui::RichText::new("X").size(15.0).color(ACCENT).family(bold()));
-            ui.add_space(4.0);
-            if let Some(p) = &self.path {
-                let name = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-                ui.add(egui::Label::new(egui::RichText::new(name).family(bold())).truncate());
-            }
-            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+        // narrow windows: hide the least needed parts first (docs/design.md)
+        let w = r.width() + 10.0; // the panel has a 10 px right margin
+        let (show_credit, show_100, show_zoom) = (w >= 900.0, w >= 780.0, w >= 560.0);
+        // the right side is laid out first, so the file name gets what is left and is shortened with "…"
+        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+            if show_credit {
                 ui.hyperlink_to(egui::RichText::new(format!("© {AUTHOR}")).size(12.0).color(MUTED), URL)
                     .on_hover_text(format!("PXD Viewers {}\n{URL}\nライセンス: CC BY-ND 4.0", version()));
-                if ui.button("ファイルを開く").on_hover_text("ファイルを開く (Ctrl+O)").clicked() {
-                    self.pick_file();
-                }
-                let Some(wb) = &self.wb else { return };
+            }
+            if ui.button("ファイルを開く").on_hover_text("ファイルを開く (Ctrl+O)").clicked() {
+                self.pick_file();
+            }
+            if let Some(wb) = &self.wb {
                 let sz = wb.loaded.get(self.sheet).and_then(|s| s.as_ref()).map(|s| s.zoom).unwrap_or(1.0);
                 let pct = (sz * self.user_zoom * 100.0).round();
-                if ui.button("100%").on_hover_text("100% で表示").clicked() {
+                if show_100 && ui.button("100%").on_hover_text("100% で表示").clicked() {
                     self.user_zoom = 1.0 / sz;
                 }
-                ui.add_space(4.0);
-                if ui.button("＋").on_hover_text("拡大 (Ctrl+ホイール)").clicked() {
-                    self.user_zoom = (self.user_zoom * 1.1).min(4.0);
+                if show_zoom {
+                    ui.add_space(4.0);
+                    if ui.button("＋").on_hover_text("拡大 (Ctrl+ホイール)").clicked() {
+                        self.user_zoom = (self.user_zoom * 1.1).min(4.0);
+                    }
+                    ui.add_sized([44.0, 20.0], egui::Label::new(egui::RichText::new(format!("{pct}%")).color(MUTED)));
+                    if ui.button("－").on_hover_text("縮小 (Ctrl+ホイール)").clicked() {
+                        self.user_zoom = (self.user_zoom / 1.1).max(0.1);
+                    }
                 }
-                ui.add_sized([44.0, 20.0], egui::Label::new(egui::RichText::new(format!("{pct}%")).color(MUTED)));
-                if ui.button("－").on_hover_text("縮小 (Ctrl+ホイール)").clicked() {
-                    self.user_zoom = (self.user_zoom / 1.1).max(0.1);
+            }
+            ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
+                ui.add_space(16.0);
+                ui.label(egui::RichText::new("X").size(15.0).color(ACCENT).family(bold()));
+                ui.add_space(4.0);
+                if let Some(p) = &self.path {
+                    let name = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                    ui.add(egui::Label::new(egui::RichText::new(name).family(bold())).truncate());
                 }
             });
         });

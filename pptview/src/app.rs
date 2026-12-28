@@ -33,6 +33,8 @@ struct App {
     hover: Option<Action>,
     cursor: (f32, f32),
     modifiers: ModifiersState,
+    /// size from the last Resized event (inner_size() can lag behind it on X11)
+    size: Option<winit::dpi::PhysicalSize<u32>>,
 }
 
 fn blit_rgba(frame: &mut [u32], fw: u32, pm: &tiny_skia::Pixmap, ox: u32, oy: u32) {
@@ -161,7 +163,7 @@ impl App {
         let full = self.fullscreen();
         let name = self.file_name();
         let (Some(window), Some(surface)) = (&self.window, &mut self.surface) else { return };
-        let size = window.inner_size();
+        let size = self.size.unwrap_or_else(|| window.inner_size());
         let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else { return };
         if surface.resize(w, h).is_err() {
             return;
@@ -248,7 +250,11 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::RedrawRequested => self.redraw(),
-            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.request_redraw(),
+            WindowEvent::Resized(size) => {
+                self.size = Some(size);
+                self.request_redraw();
+            }
+            WindowEvent::ScaleFactorChanged { .. } => self.request_redraw(),
             WindowEvent::DroppedFile(p) => self.load(p),
             WindowEvent::ModifiersChanged(m) => self.modifiers = m.state(),
             WindowEvent::CursorMoved { position, .. } => {
@@ -332,6 +338,7 @@ pub fn run(path: Option<PathBuf>) {
         hover: None,
         cursor: (0.0, 0.0),
         modifiers: ModifiersState::empty(),
+        size: None,
     };
     if let Some(p) = path {
         app.load(p);

@@ -17,8 +17,10 @@ body { font-family: var(--ui-font); color: var(--ink); }
   align-self: stretch; display: flex; align-items: center; padding: 0 10px 0 12px;
   border-left: 4px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 15px;
 }
-#toolbar .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
-#toolbar .sp { flex: 1; }
+/* only the file name shrinks (with "…"); everything else keeps its size and never wraps */
+#toolbar > * { flex: none; white-space: nowrap; }
+#toolbar .name { flex: 0 1 auto; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+#toolbar .sp { flex: 1 1 0; min-width: 8px; }
 /* nothing to zoom or print before a file is open */
 #toolbar.empty #info, #toolbar.empty .grp, #toolbar.empty #b-100, #toolbar.empty #b-fit, #toolbar.empty #b-print { display: none; }
 #toolbar .grp { display: flex; align-items: center; gap: 2px; }
@@ -31,6 +33,12 @@ body { font-family: var(--ui-font); color: var(--ink); }
 #toolbar .info { color: var(--muted); min-width: 52px; text-align: center; }
 #toolbar .credit { color: var(--muted); font-size: 12px; text-decoration: none; margin-left: 4px; white-space: nowrap; }
 #toolbar .credit:hover { color: var(--ink); text-decoration: underline; }
+/* narrow windows: hide the least needed parts first (docs/design.md) */
+@media (max-width: 899px) { #toolbar .credit { display: none; } }
+@media (max-width: 779px) { #toolbar #b-100 { display: none; } }
+@media (max-width: 679px) { #toolbar #info { display: none; } }
+@media (max-width: 559px) { #toolbar .grp { display: none; } }
+@media (max-width: 419px) { #toolbar #b-print { display: none; } }
 #viewport { position: absolute; top: 36px; left: 0; right: 0; bottom: 0; overflow: auto; }
 #pages { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0 40px; min-width: min-content; }
 #loading { position: fixed; inset: 36px 0 0 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
