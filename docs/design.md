@@ -29,6 +29,16 @@ Sizes: toolbar 13 px, empty-state title 22 px bold, body 14 px, credit 12 px.
 - App-specific parts: docx-viewer 「3 ページ」 － 100% ＋ | 100% | 幅に合わせる | 印刷;
   xlsx-viewer － 100% ＋ | 100% (plus a formula bar and sheet tabs below/above the grid);
   pptview 「3 / 12」 | 前へ 次へ | 全画面.
+- Narrow windows: nothing wraps; only the file name shrinks (cut with "…"). Parts are hidden in this
+  order, all still reachable another way:
+
+  | Window width | Hidden | Still available as |
+  |---|---|---|
+  | < 900 px | © Absolute-Value | start screen, F1 (pptview) |
+  | < 780 px | 「100%」 | Ctrl+0 / Ctrl+wheel |
+  | < 680 px | page count (「3 ページ」, 「3 / 12」) | — |
+  | < 560 px | zoom (－ 100% ＋); pptview 「全画面」 | Ctrl+wheel; F5 |
+  | < 420 px | docx-viewer 「印刷」 | Ctrl+P |
 - pptview hides the toolbar in full screen (slides on black, as in a presentation).
 - Icons: `python scripts/make-icons.py BIZUDPGothic-Bold.ttf` (same colours).
 

@@ -140,15 +140,23 @@ pub fn toolbar(r: &mut Renderer, pm: &mut Pixmap, s: f32, w: f32, name: &str, pa
     let pw = c.text(r, "P", 15.0, true, ACCENT, 16.0, cy, 0.0);
     let name_x = 16.0 + pw + 14.0;
 
+    // narrow windows: hide the least needed parts first (docs/design.md)
+    let (show_credit, show_page, show_full) = (w >= 900.0, w >= 680.0, w >= 560.0);
+
     // right side, laid out from the right edge
     let mut x = w - 10.0;
-    let cw = measure(r, &format!("© {AUTHOR}"), 12.0, false);
-    c.text(r, &format!("© {AUTHOR}"), 12.0, false, if hover == Some(Action::Link) { INK } else { MUTED }, x, cy, 1.0);
-    hits.push(Hit { x0: x - cw, y0: 0.0, x1: x, y1: BAR_H, action: Action::Link });
-    x -= cw + 10.0;
+    if show_credit {
+        let cw = measure(r, &format!("© {AUTHOR}"), 12.0, false);
+        c.text(r, &format!("© {AUTHOR}"), 12.0, false, if hover == Some(Action::Link) { INK } else { MUTED }, x, cy, 1.0);
+        hits.push(Hit { x0: x - cw, y0: 0.0, x1: x, y1: BAR_H, action: Action::Link });
+        x -= cw + 10.0;
+    }
     let mut buttons = vec![("ファイルを開く", Action::Open)];
     if page.is_some() {
-        buttons.extend([("全画面", Action::Fullscreen), ("次へ", Action::Next), ("前へ", Action::Prev)]);
+        if show_full {
+            buttons.push(("全画面", Action::Fullscreen));
+        }
+        buttons.extend([("次へ", Action::Next), ("前へ", Action::Prev)]);
     }
     for (label, action) in buttons {
         let bw = measure(r, label, 13.0, false) + 20.0;
@@ -160,7 +168,7 @@ pub fn toolbar(r: &mut Renderer, pm: &mut Pixmap, s: f32, w: f32, name: &str, pa
         hits.push(Hit { x0: x, y0: 5.0, x1: x + bw, y1: 31.0, action });
         x -= if action == Action::Next { 2.0 } else { 6.0 };
     }
-    if let Some((i, n)) = page {
+    if let (Some((i, n)), true) = (page, show_page) {
         let t = format!("{} / {}", i + 1, n);
         x -= 4.0;
         let tw = c.text(r, &t, 13.0, false, MUTED, x, cy, 1.0);
@@ -168,24 +176,35 @@ pub fn toolbar(r: &mut Renderer, pm: &mut Pixmap, s: f32, w: f32, name: &str, pa
     }
 
     // file name, shortened with "…" if it would run into the buttons
-    if !name.is_empty() {
-        let room = x - name_x;
-        let mut t = name.to_string();
-        while !t.is_empty() && measure(r, &t, 13.0, true) > room {
-            t.pop();
-            while t.ends_with('…') {
-                t.pop();
-            }
-            t.push('…');
-            if t == "…" {
-                break;
-            }
-        }
-        if room > 20.0 {
+    let room = x - name_x;
+    if !name.is_empty() && room > 20.0 {
+        let t = fit_with_ellipsis(r, name, 13.0, true, room);
+        if !t.is_empty() {
             c.text(r, &t, 13.0, true, INK, name_x, cy, 0.0);
         }
     }
     hits
+}
+
+/// The longest start of `t` (plus "…" when cut) that fits in `room` pt; empty if not even "…" fits.
+fn fit_with_ellipsis(r: &mut Renderer, t: &str, size: f32, bold: bool, room: f32) -> String {
+    if measure(r, t, size, bold) <= room {
+        return t.to_string();
+    }
+    let chars: Vec<char> = t.chars().collect();
+    // binary search on the number of characters kept
+    let (mut lo, mut hi) = (0usize, chars.len());
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        let cand: String = chars[..mid].iter().collect::<String>() + "…";
+        if measure(r, &cand, size, bold) <= room {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let out: String = chars[..lo].iter().collect::<String>() + "…";
+    if measure(r, &out, size, bold) <= room { out } else { String::new() }
 }
 
 pub enum Screen<'a> {
