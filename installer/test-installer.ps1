@@ -33,9 +33,11 @@ Write-Host "== Install ($Mode) -> $dir"
 $log = Join-Path $env:RUNNER_TEMP "install-$Mode.log"
 # /RELAUNCH and /OPEN are what a viewer passes when it starts an update
 $relaunchFile = (Resolve-Path (Join-Path $SampleDir 'sample.pptx')).Path
-$p = Start-Process -FilePath $Setup -Wait -PassThru -ArgumentList @(
+# Wait for the setup process only: Start-Process -Wait would also wait for the viewer it reopens.
+$p = Start-Process -FilePath $Setup -PassThru -ArgumentList @(
     '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', $modeArg, '/TASKS=assoc,addtopath,autoupdate', "/LOG=`"$log`"",
     '/RELAUNCH=pptview.exe', "`"/OPEN=$relaunchFile`"")
+if (-not $p.WaitForExit(300000)) { throw "setup did not finish within 5 minutes" }
 Check ($p.ExitCode -eq 0) "setup exit code 0 (got $($p.ExitCode))"
 
 foreach ($exe in 'pptview.exe', 'xlsx-viewer.exe', 'docx-viewer.exe', 'LICENSE.txt', 'THIRD_PARTY_LICENSES.txt', 'icons\app.ico') {
