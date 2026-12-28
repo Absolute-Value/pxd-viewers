@@ -18,6 +18,7 @@ roxmltree = "0.21.2"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 tao = { version = "0.38.0", optional = true }
 wry = { version = "0.58.2", optional = true }
+pxd-update = { version = "0.1.0", path = "../common/pxd-update" }
 
 [features]
 default = ["gui"]

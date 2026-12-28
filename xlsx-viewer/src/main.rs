@@ -39,6 +39,16 @@ const EXTRA_ROWS: u32 = 300;
 const AUTHOR: &str = "Absolute-Value";
 const URL: &str = "https://github.com/Absolute-Value/pxd-viewers";
 
+/// State of the update button in the toolbar (shared with the update threads).
+enum Update {
+    None,
+    Available(pxd_update::Release),
+    Busy,
+    Failed(String),
+    /// the installer is running: close
+    Done,
+}
+
 /// Bold UI typeface (BIZ UDPGothic Bold when installed).
 fn bold() -> FontFamily {
     FontFamily::Name(fonts::UI_BOLD.into())
@@ -100,6 +110,13 @@ fn main() {
     let mut app = App::new();
     app.fonts.apply(&ctx);
     apply_theme(&ctx);
+    {
+        let (state, ctx) = (app.update.clone(), ctx.clone());
+        pxd_update::check_in_background(version(), move |r| {
+            *state.lock().unwrap() = Update::Available(r);
+            ctx.request_repaint();
+        });
+    }
     if let Some(p) = path {
         app.open(p);
     }
@@ -216,6 +233,7 @@ struct App {
     textures: HashMap<String, egui::TextureHandle>,
     /// last title sent to the window
     title: String,
+    update: Arc<std::sync::Mutex<Update>>,
 }
 
 struct TextDraw {
@@ -248,6 +266,7 @@ impl App {
             scroll_to: None,
             textures: HashMap::new(),
             title: String::new(),
+            update: Arc::new(std::sync::Mutex::new(Update::None)),
         }
     }
 
@@ -348,6 +367,9 @@ impl window::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
         }
+        if matches!(*self.update.lock().unwrap(), Update::Done) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::O)) {
             self.pick_file();
         }
@@ -403,6 +425,7 @@ impl App {
             if ui.button("ファイルを開く").on_hover_text("ファイルを開く (Ctrl+O)").clicked() {
                 self.pick_file();
             }
+            self.update_button(ui);
             if let Some(wb) = &self.wb {
                 let sz = wb.loaded.get(self.sheet).and_then(|s| s.as_ref()).map(|s| s.zoom).unwrap_or(1.0);
                 let pct = (sz * self.user_zoom * 100.0).round();
@@ -430,6 +453,50 @@ impl App {
                 }
             });
         });
+    }
+
+    /// "v1.2.3 に更新" when a newer release exists (never hidden in narrow windows).
+    fn update_button(&mut self, ui: &mut egui::Ui) {
+        let mut state = self.update.lock().unwrap();
+        let (label, hint, primary, enabled) = match &*state {
+            Update::None | Update::Done => return,
+            Update::Available(r) => (r.label(), r.hint().to_string(), true, true),
+            Update::Busy => ("更新を準備中…".to_string(), String::new(), true, false),
+            Update::Failed(e) => ("更新できませんでした".to_string(), format!("{e}\n押すとリリースのページを開きます。"), false, true),
+        };
+        let text = if primary {
+            egui::RichText::new(label).color(Color32::WHITE).family(bold())
+        } else {
+            egui::RichText::new(label).color(ERROR)
+        };
+        let mut b = egui::Button::new(text);
+        if primary {
+            b = b.fill(ACCENT).stroke(Stroke::new(1.0, ACCENT));
+        }
+        let mut resp = ui.add_enabled(enabled, b);
+        if !hint.is_empty() {
+            resp = resp.on_hover_text(hint);
+        }
+        if !resp.clicked() {
+            return;
+        }
+        match std::mem::replace(&mut *state, Update::Busy) {
+            Update::Available(r) => {
+                let (shared, ctx) = (self.update.clone(), ui.ctx().clone());
+                pxd_update::install_in_background(r, "xlsx-viewer.exe", self.path.clone(), move |res| {
+                    *shared.lock().unwrap() = match res {
+                        Ok(()) => Update::Done,
+                        Err(e) => Update::Failed(e),
+                    };
+                    ctx.request_repaint();
+                });
+            }
+            Update::Failed(e) => {
+                pxd_update::open_release_page();
+                *state = Update::Failed(e);
+            }
+            other => *state = other,
+        }
     }
 
     /// Cell address and the selected cell's value or formula.

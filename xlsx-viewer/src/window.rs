@@ -35,11 +35,13 @@ struct Runner<A: App> {
     gfx: Option<Gfx>,
     raster: soft::Renderer,
     repaint_at: Option<Instant>,
+    /// the app asked to close (ViewportCommand::Close)
+    exit: bool,
 }
 
 pub fn run<A: App>(opts: Options, ctx: egui::Context, app: A) -> Result<(), winit::error::EventLoopError> {
     let event_loop = EventLoop::new()?;
-    let mut runner = Runner { app, ctx, opts, gfx: None, raster: soft::Renderer::default(), repaint_at: None };
+    let mut runner = Runner { app, ctx, opts, gfx: None, raster: soft::Renderer::default(), repaint_at: None, exit: false };
     event_loop.run_app(&mut runner)
 }
 
@@ -65,11 +67,13 @@ impl<A: App> Runner<A> {
         }
         self.raster.free_textures(&out.textures_delta);
 
-        // the only window command the app sends
+        // the window commands the app sends
         if let Some(vo) = out.viewport_output.get(&ViewportId::ROOT) {
             for cmd in &vo.commands {
-                if let egui::ViewportCommand::Title(t) = cmd {
-                    g.window.set_title(t);
+                match cmd {
+                    egui::ViewportCommand::Title(t) => g.window.set_title(t),
+                    egui::ViewportCommand::Close => self.exit = true,
+                    _ => {}
                 }
             }
         }
@@ -132,6 +136,10 @@ impl<A: App> ApplicationHandler for Runner<A> {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        if self.exit {
+            el.exit();
+            return;
+        }
         match self.repaint_at {
             Some(t) if Instant::now() >= t => {
                 self.repaint_at = None;
