@@ -69,6 +69,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 ja.TaskAssoc=pptx / xlsx / docx などをダブルクリックでこのビューアで開く
 en.TaskAssoc=Open pptx / xlsx / docx files with these viewers on double-click
+ja.TaskUpdate=起動時に新しいバージョンを確認する（GitHub に接続します）
+en.TaskUpdate=Check for a new version at start-up (connects to GitHub)
 ja.TaskPath=インストール先を PATH に追加する（コマンドラインから pptview / xlsx-viewer / docx-viewer を実行できます）
 en.TaskPath=Add the install folder to PATH (run pptview / xlsx-viewer / docx-viewer from the command line)
 ja.GroupOther=その他:
@@ -91,6 +93,7 @@ en.AppDesc=Lightweight pptx / xlsx / docx viewer (read-only)
 [Tasks]
 Name: "assoc"; Description: "{cm:TaskAssoc}"
 Name: "addtopath"; Description: "{cm:TaskPath}"
+Name: "autoupdate"; Description: "{cm:TaskUpdate}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
@@ -160,6 +163,10 @@ Root: HKA; Subkey: "Software\Classes\Applications\docx-viewer.exe\SupportedTypes
 Root: HKA; Subkey: "Software\Classes\Applications\docx-viewer.exe\SupportedTypes"; ValueType: string; ValueName: ".docm"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\docx-viewer.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\docx-viewer.exe"" ""%1"""
 
+; ---- Update check at start-up (read by the viewers; see common/pxd-update) ----
+Root: HKA; Subkey: "Software\PXDViewers"; ValueType: dword; ValueName: "CheckUpdates"; ValueData: 1; Tasks: autoupdate
+Root: HKA; Subkey: "Software\PXDViewers"; ValueType: dword; ValueName: "CheckUpdates"; ValueData: 0; Tasks: not autoupdate
+
 ; ---- Shown in Settings > Apps > Default apps ----
 Root: HKA; Subkey: "Software\PXDViewers"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\PXDViewers\pptview\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{cm:PptApp}"
@@ -179,7 +186,15 @@ Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueNa
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "PXDViewers.xlsx-viewer"; ValueData: "Software\PXDViewers\xlsx-viewer\Capabilities"; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "PXDViewers.docx-viewer"; ValueData: "Software\PXDViewers\docx-viewer\Capabilities"; Flags: uninsdeletevalue
 
+[Run]
+; After an update started from a viewer (/RELAUNCH=<exe> [/OPEN=<file>]): open it again, as the user.
+Filename: "{app}\{param:RELAUNCH|}"; Parameters: """{param:OPEN|}"""; Flags: nowait runasoriginaluser; Check: Relaunch(True)
+Filename: "{app}\{param:RELAUNCH|}"; Flags: nowait runasoriginaluser; Check: Relaunch(False)
+
 [UninstallDelete]
+; update check result
+Type: files; Name: "{localappdata}\PXDViewers\update-check.txt"
+Type: dirifempty; Name: "{localappdata}\PXDViewers"
 ; WebView2 profile created by docx-viewer at run time
 Type: filesandordirs; Name: "{localappdata}\docx-viewer\WebView2"
 Type: dirifempty; Name: "{localappdata}\docx-viewer"
@@ -283,6 +298,16 @@ begin
   Key := 'Software\Classes\' + Ext;
   if RegQueryStringValue(RootKey, Key, '', Current) and (CompareText(Current, ProgId) = 0) then
     RegDeleteValue(RootKey, Key, '');
+end;
+
+{ Relaunch only one of our own viewers; WithFile selects the entry with or without a document. }
+function Relaunch(WithFile: Boolean): Boolean;
+var
+  Exe: String;
+begin
+  Exe := Lowercase(ExpandConstant('{param:RELAUNCH|}'));
+  Result := ((Exe = 'pptview.exe') or (Exe = 'xlsx-viewer.exe') or (Exe = 'docx-viewer.exe'))
+    and ((ExpandConstant('{param:OPEN|}') <> '') = WithFile);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

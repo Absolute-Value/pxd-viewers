@@ -39,6 +39,9 @@ Sizes: toolbar 13 px, empty-state title 22 px bold, body 14 px, credit 12 px.
   | < 680 px | page count (「3 ページ」, 「3 / 12」) | — |
   | < 560 px | zoom (－ 100% ＋); pptview 「全画面」 | Ctrl+wheel; F5 |
   | < 420 px | docx-viewer 「印刷」 | Ctrl+P |
+- Update button (when a newer release exists): left of 「ファイルを開く」, accent fill, white bold
+  text 「v1.2.3 に更新」 → 「更新を準備中…」 (disabled); on error 「更新できませんでした」 in the error
+  colour, which opens the release page. Never hidden in narrow windows.
 - pptview hides the toolbar in full screen (slides on black, as in a presentation).
 - Icons: `python scripts/make-icons.py BIZUDPGothic-Bold.ttf` (same colours).
 

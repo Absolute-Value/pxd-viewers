@@ -29,6 +29,10 @@ body { font-family: var(--ui-font); color: var(--ink); }
   height: 26px; min-width: 28px; padding: 0 10px; font: inherit; cursor: pointer;
 }
 #toolbar button:hover { background: var(--hover); }
+#toolbar #b-update { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+#toolbar #b-update:hover { filter: brightness(1.08); }
+#toolbar #b-update:disabled { opacity: .7; cursor: default; filter: none; }
+#toolbar #b-update.failed { background: var(--paper); border-color: var(--rule); color: var(--error); font-weight: 400; }
 #toolbar button:focus-visible, .welcome button:focus-visible, a.hl:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #toolbar .info { color: var(--muted); min-width: 52px; text-align: center; }
 #toolbar .credit { color: var(--muted); font-size: 12px; text-decoration: none; margin-left: 4px; white-space: nowrap; }

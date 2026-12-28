@@ -20,7 +20,7 @@ fn toolbar(name: &str) -> String {
 <span class=\"info\" id=\"zoom\">100%</span><button id=\"b-zin\" title=\"拡大 (Ctrl++)\">＋</button></span>\
 <button id=\"b-100\" title=\"100% で表示 (Ctrl+0)\">100%</button><button id=\"b-fit\">幅に合わせる</button>\
 <button id=\"b-print\" title=\"印刷 / PDF に保存 (Ctrl+P)\">印刷</button>\
-<button id=\"b-open\" title=\"ファイルを開く (Ctrl+O)\">ファイルを開く</button>\
+<button id=\"b-update\" hidden></button><button id=\"b-open\" title=\"ファイルを開く (Ctrl+O)\">ファイルを開く</button>\
 <a class=\"hl credit\" href=\"{URL}\" title=\"PXD Viewers {ver}&#10;{URL}&#10;ライセンス: CC BY-ND 4.0\">© {AUTHOR}</a></div>",
         esc(name),
         ver = version(),

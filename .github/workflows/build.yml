@@ -89,6 +89,7 @@ jobs:
             pptview
             xlsx-viewer
             docx-viewer
+            common/pxd-update
 
       - name: Build
         shell: pwsh
@@ -100,6 +101,9 @@ jobs:
           New-Item -ItemType Directory -Force dist, out | Out-Null
           Copy-Item pptview/target/release/pptview.exe, xlsx-viewer/target/release/xlsx-viewer.exe, docx-viewer/target/release/docx-viewer.exe, THIRD_PARTY_LICENSES.txt dist/
           Get-ChildItem dist | Format-Table Name, @{n='KB';e={[int]($_.Length/1KB)}}
+
+      - name: Update check (WinHTTP, real requests to GitHub)
+        run: cargo test --release --manifest-path common/pxd-update/Cargo.toml -- --include-ignored
 
       - name: Install Inno Setup
         shell: pwsh
@@ -124,6 +128,7 @@ jobs:
           Get-ChildItem out | Format-Table Name, @{n='KB';e={[int]($_.Length/1KB)}}
 
       - name: Test installer
+        timeout-minutes: 20
         shell: pwsh
         run: |
           python -m pip install --quiet python-pptx python-docx openpyxl
@@ -165,6 +170,7 @@ jobs:
             pptview
             xlsx-viewer
             docx-viewer
+            common/pxd-update
 
       - name: Build
         run: |
@@ -174,7 +180,7 @@ jobs:
 
       - name: Unit tests
         run: |
-          for c in pptview xlsx-viewer docx-viewer; do
+          for c in pptview xlsx-viewer docx-viewer common/pxd-update; do
             cargo test --release --locked --manifest-path "$c/Cargo.toml"
           done
 

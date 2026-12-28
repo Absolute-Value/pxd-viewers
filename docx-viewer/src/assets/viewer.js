@@ -530,6 +530,19 @@
   const btn = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
   btn("b-open", openFile);
   btn("b-open2", openFile);
+  btn("b-update", () => ipc("update"));
+  // update button (state comes from the app; see pxd-update)
+  window.__pxdUpdate = (u) => {
+    const b = document.getElementById("b-update");
+    if (!b) return;
+    b.hidden = !u;
+    if (!u) return;
+    b.textContent = u.label;
+    b.title = u.hint || "";
+    b.disabled = !!u.busy;
+    b.classList.toggle("failed", !!u.failed);
+  };
+  ipc("ready");
   btn("b-zout", () => setZoom(zoom / 1.1));
   btn("b-zin", () => setZoom(zoom * 1.1));
   btn("b-fit", fitWidth);

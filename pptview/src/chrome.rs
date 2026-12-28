@@ -35,6 +35,23 @@ pub enum Action {
     Fullscreen,
     Link,
     Close,
+    Update,
+}
+
+/// The update button: label, and how it looks / whether it can be pressed.
+pub struct UpdateButton {
+    pub label: String,
+    pub style: UpdateStyle,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum UpdateStyle {
+    /// accent, can be pressed ("v1.2.3 に更新")
+    Primary,
+    /// accent, waiting ("更新を準備中…")
+    Busy,
+    /// error colour ("更新できませんでした")
+    Failed,
 }
 
 /// A clickable area in logical pixels.
@@ -130,7 +147,16 @@ fn measure(r: &mut Renderer, t: &str, size: f32, bold: bool) -> f32 {
 /// Toolbar: [strip P] file name ……… 3 / 12 | 前へ 次へ | 全画面 | ファイルを開く | © author
 /// Drawn into `pm` (window width × BAR_H); returns the buttons.
 #[allow(clippy::too_many_arguments)]
-pub fn toolbar(r: &mut Renderer, pm: &mut Pixmap, s: f32, w: f32, name: &str, page: Option<(usize, usize)>, hover: Option<Action>) -> Vec<Hit> {
+pub fn toolbar(
+    r: &mut Renderer,
+    pm: &mut Pixmap,
+    s: f32,
+    w: f32,
+    name: &str,
+    page: Option<(usize, usize)>,
+    update: Option<&UpdateButton>,
+    hover: Option<Action>,
+) -> Vec<Hit> {
     let mut c = Canvas { pm, s, oy: 0.0 };
     let mut hits = Vec::new();
     c.fill(0.0, 0.0, w, BAR_H, PAPER);
@@ -158,6 +184,8 @@ pub fn toolbar(r: &mut Renderer, pm: &mut Pixmap, s: f32, w: f32, name: &str, pa
         }
         buttons.extend([("次へ", Action::Next), ("前へ", Action::Prev)]);
     }
+    // update button, left of 「ファイルを開く」 (never hidden)
+    let mut first = true;
     for (label, action) in buttons {
         let bw = measure(r, label, 13.0, false) + 20.0;
         x -= bw;
@@ -167,6 +195,35 @@ pub fn toolbar(r: &mut Renderer, pm: &mut Pixmap, s: f32, w: f32, name: &str, pa
         c.text(r, label, 13.0, false, INK, x + bw / 2.0, cy, 0.5);
         hits.push(Hit { x0: x, y0: 5.0, x1: x + bw, y1: 31.0, action });
         x -= if action == Action::Next { 2.0 } else { 6.0 };
+        if std::mem::take(&mut first) {
+            if let Some(u) = update {
+                let bold = u.style != UpdateStyle::Failed;
+                let bw = measure(r, &u.label, 13.0, bold) + 20.0;
+                x -= bw;
+                match u.style {
+                    UpdateStyle::Primary | UpdateStyle::Busy => {
+                        let fill = if u.style == UpdateStyle::Busy {
+                            0xD99485 // accent at 70 %
+                        } else if hover == Some(Action::Update) {
+                            ACCENT_HOVER
+                        } else {
+                            ACCENT
+                        };
+                        c.fill_round(x, 5.0, bw, 26.0, 4.0, fill);
+                        c.text(r, &u.label, 13.0, true, 0xFFFFFF, x + bw / 2.0, cy, 0.5);
+                    }
+                    UpdateStyle::Failed => {
+                        c.fill_round(x, 5.0, bw, 26.0, 4.0, if hover == Some(Action::Update) { HOVER } else { PAPER });
+                        c.stroke_round(x, 5.0, bw, 26.0, 4.0, RULE);
+                        c.text(r, &u.label, 13.0, false, ERROR, x + bw / 2.0, cy, 0.5);
+                    }
+                }
+                if u.style != UpdateStyle::Busy {
+                    hits.push(Hit { x0: x, y0: 5.0, x1: x + bw, y1: 31.0, action: Action::Update });
+                }
+                x -= 6.0;
+            }
+        }
     }
     if let (Some((i, n)), true) = (page, show_page) {
         let t = format!("{} / {}", i + 1, n);

@@ -1,0 +1,9 @@
+[package]
+name = "pxd-update"
+version = "0.1.0"
+edition = "2024"
+description = "Update check and one-click update for the PXD Viewers"
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_System_Registry"] }

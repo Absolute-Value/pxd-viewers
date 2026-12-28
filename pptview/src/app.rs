@@ -3,16 +3,27 @@
 //! Windowed: toolbar on top, the slide on the desk colour (docs/design.md).
 //! Full screen: the slide on black, no toolbar, as in a presentation.
 
-use crate::chrome::{self, Action, Hit, Screen, BAR_H};
+use crate::chrome::{self, Action, Hit, Screen, UpdateButton, UpdateStyle, BAR_H};
+use std::sync::{Arc, Mutex};
 use crate::render::{Presentation, Renderer};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::rc::Rc;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 use winit::window::{Cursor, CursorIcon, Fullscreen, Window, WindowId};
+
+/// State of the update button (shared with the update threads).
+enum Update {
+    None,
+    Available(pxd_update::Release),
+    Busy,
+    Failed(String),
+    /// the installer is running: close
+    Done,
+}
 
 /// Slide rendering cache: (slide index, window w, h, full screen, pixels of the area below the toolbar)
 type Cache = (usize, u32, u32, bool, Vec<u32>);
@@ -35,6 +46,9 @@ struct App {
     modifiers: ModifiersState,
     /// size from the last Resized event (inner_size() can lag behind it on X11)
     size: Option<winit::dpi::PhysicalSize<u32>>,
+    update: Arc<Mutex<Update>>,
+    /// wakes the event loop when an update thread changed `update`
+    proxy: EventLoopProxy<()>,
 }
 
 fn blit_rgba(frame: &mut [u32], fw: u32, pm: &tiny_skia::Pixmap, ox: u32, oy: u32) {
@@ -141,6 +155,28 @@ impl App {
                 self.about = false;
                 self.request_redraw();
             }
+            Action::Update => {
+                let mut st = self.update.lock().unwrap();
+                match std::mem::replace(&mut *st, Update::Busy) {
+                    Update::Available(r) => {
+                        let (shared, proxy) = (self.update.clone(), self.proxy.clone());
+                        pxd_update::install_in_background(r, "pptview.exe", self.path.clone(), move |res| {
+                            *shared.lock().unwrap() = match res {
+                                Ok(()) => Update::Done,
+                                Err(e) => Update::Failed(e),
+                            };
+                            let _ = proxy.send_event(());
+                        });
+                    }
+                    Update::Failed(e) => {
+                        pxd_update::open_release_page();
+                        *st = Update::Failed(e);
+                    }
+                    other => *st = other,
+                }
+                drop(st);
+                self.request_redraw();
+            }
         }
     }
 
@@ -214,7 +250,13 @@ impl App {
         if bar > 0 {
             if let Some(mut pm) = tiny_skia::Pixmap::new(ww, bar) {
                 let page = (n_slides > 0).then_some((self.idx, n_slides));
-                hits.extend(chrome::toolbar(&mut self.renderer, &mut pm, s, lw, &name, page, self.hover));
+                let update = match &*self.update.lock().unwrap() {
+                    Update::Available(r) => Some(UpdateButton { label: r.label(), style: UpdateStyle::Primary }),
+                    Update::Busy => Some(UpdateButton { label: "更新を準備中…".into(), style: UpdateStyle::Busy }),
+                    Update::Failed(_) => Some(UpdateButton { label: "更新できませんでした".into(), style: UpdateStyle::Failed }),
+                    Update::None | Update::Done => None,
+                };
+                hits.extend(chrome::toolbar(&mut self.renderer, &mut pm, s, lw, &name, page, update.as_ref(), self.hover));
                 blit_rgba(&mut frame, ww, &pm, 0, 0);
             }
         }
@@ -226,7 +268,16 @@ impl App {
     }
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler<()> for App {
+    /// an update thread changed the state
+    fn user_event(&mut self, el: &ActiveEventLoop, _: ()) {
+        if matches!(*self.update.lock().unwrap(), Update::Done) {
+            el.exit();
+        } else {
+            self.request_redraw();
+        }
+    }
+
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -323,7 +374,16 @@ impl ApplicationHandler for App {
 }
 
 pub fn run(path: Option<PathBuf>) {
-    let event_loop = EventLoop::new().expect("event loop");
+    let event_loop = EventLoop::<()>::with_user_event().build().expect("event loop");
+    let proxy = event_loop.create_proxy();
+    let update = Arc::new(Mutex::new(Update::None));
+    {
+        let (shared, proxy) = (update.clone(), proxy.clone());
+        pxd_update::check_in_background(chrome::version(), move |r| {
+            *shared.lock().unwrap() = Update::Available(r);
+            let _ = proxy.send_event(());
+        });
+    }
     let mut app = App {
         path: None,
         pres: None,
@@ -339,6 +399,8 @@ pub fn run(path: Option<PathBuf>) {
         cursor: (0.0, 0.0),
         modifiers: ModifiersState::empty(),
         size: None,
+        update,
+        proxy,
     };
     if let Some(p) = path {
         app.load(p);

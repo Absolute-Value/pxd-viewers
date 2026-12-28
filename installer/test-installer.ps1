@@ -31,8 +31,13 @@ function PathHasDir {
 
 Write-Host "== Install ($Mode) -> $dir"
 $log = Join-Path $env:RUNNER_TEMP "install-$Mode.log"
-$p = Start-Process -FilePath $Setup -Wait -PassThru -ArgumentList @(
-    '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', $modeArg, '/TASKS=assoc,addtopath', "/LOG=`"$log`"")
+# /RELAUNCH and /OPEN are what a viewer passes when it starts an update
+$relaunchFile = (Resolve-Path (Join-Path $SampleDir 'sample.pptx')).Path
+# Wait for the setup process only: Start-Process -Wait would also wait for the viewer it reopens.
+$p = Start-Process -FilePath $Setup -PassThru -ArgumentList @(
+    '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', $modeArg, '/TASKS=assoc,addtopath,autoupdate', "/LOG=`"$log`"",
+    '/RELAUNCH=pptview.exe', "`"/OPEN=$relaunchFile`"")
+if (-not $p.WaitForExit(300000)) { throw "setup did not finish within 5 minutes" }
 Check ($p.ExitCode -eq 0) "setup exit code 0 (got $($p.ExitCode))"
 
 foreach ($exe in 'pptview.exe', 'xlsx-viewer.exe', 'docx-viewer.exe', 'LICENSE.txt', 'THIRD_PARTY_LICENSES.txt', 'icons\app.ico') {
@@ -47,6 +52,12 @@ $assoc = @{
 foreach ($ext in $assoc.Keys) {
     Check ((DefaultOf "$classes\$ext") -eq $assoc[$ext]) "$ext -> $($assoc[$ext])"
 }
+$upd = (Get-ItemProperty -LiteralPath "$hive\Software\PXDViewers" -ErrorAction SilentlyContinue).CheckUpdates
+Check ($upd -eq 1) "update check turned on (CheckUpdates = $upd)"
+Start-Sleep -Seconds 3
+$relaunched = Get-CimInstance Win32_Process -Filter "Name = 'pptview.exe'" | Where-Object { $_.CommandLine -like "*sample.pptx*" }
+Check ($null -ne $relaunched) "viewer reopened after the update (/RELAUNCH, /OPEN)"
+$relaunched | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 $cmd = DefaultOf "$classes\PXDViewers.Presentation\shell\open\command"
 Check ($cmd -eq "`"$dir\pptview.exe`" `"%1`"") "open command: $cmd"
 
