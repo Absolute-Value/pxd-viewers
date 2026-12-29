@@ -52,6 +52,12 @@ $assoc = @{
 foreach ($ext in $assoc.Keys) {
     Check ((DefaultOf "$classes\$ext") -eq $assoc[$ext]) "$ext -> $($assoc[$ext])"
 }
+# .csv / .tsv: offered under "Open with", never made the default
+foreach ($ext in '.csv', '.tsv') {
+    $owp = Get-Item -LiteralPath "$classes\$ext\OpenWithProgids" -ErrorAction SilentlyContinue
+    Check ($owp -and ($owp.GetValueNames() -contains 'PXDViewers.Csv')) "$ext offered under Open with"
+    Check ((DefaultOf "$classes\$ext") -ne 'PXDViewers.Csv') "$ext default handler left alone"
+}
 $upd = (Get-ItemProperty -LiteralPath "$hive\Software\PXDViewers" -ErrorAction SilentlyContinue).CheckUpdates
 Check ($upd -eq 1) "update check turned on (CheckUpdates = $upd)"
 Start-Sleep -Seconds 3
@@ -96,6 +102,7 @@ foreach ($ext in $assoc.Keys) {
     Check ((DefaultOf "$classes\$ext") -ne $assoc[$ext]) "$ext default handler removed"
 }
 Check (-not (Test-Path "$classes\PXDViewers.Presentation")) "ProgID removed"
+Check (-not (Test-Path "$classes\PXDViewers.Csv")) "CSV ProgID removed"
 
 if ($failures.Count) {
     Write-Host "`n$($failures.Count) check(s) failed:"; $failures | ForEach-Object { Write-Host " - $_" }

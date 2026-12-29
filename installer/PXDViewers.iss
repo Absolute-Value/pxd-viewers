@@ -80,7 +80,9 @@ en.PptName=Presentation (.pptx)
 ja.XlsName=ワークブック (.xlsx)
 en.XlsName=Workbook (.xlsx)
 ja.DocName=文書 (.docx)
+ja.CsvName=CSV ファイル
 en.DocName=Document (.docx)
+en.CsvName=CSV file
 ja.PptApp=PPTX ビューア (pptview)
 en.PptApp=PPTX Viewer (pptview)
 ja.XlsApp=XLSX ビューア (xlsx-viewer)
@@ -130,7 +132,14 @@ Root: HKA; Subkey: "Software\Classes\PXDViewers.Document"; ValueType: string; Va
 Root: HKA; Subkey: "Software\Classes\PXDViewers.Document\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\docx.ico"
 Root: HKA; Subkey: "Software\Classes\PXDViewers.Document\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\docx-viewer.exe"" ""%1"""
 
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Csv"; ValueType: string; ValueName: ""; ValueData: "{cm:CsvName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Csv\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icons\xlsx.ico"
+Root: HKA; Subkey: "Software\Classes\PXDViewers.Csv\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\xlsx-viewer.exe"" ""%1"""
+
 ; ---- Always listed under "Open with" ----
+; .csv / .tsv only here: many people open them in a spreadsheet or text editor, so they never become the default.
+Root: HKA; Subkey: "Software\Classes\.csv\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Csv"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.tsv\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Csv"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.pptx\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.pptm\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.ppsx\OpenWithProgids"; ValueType: string; ValueName: "PXDViewers.Presentation"; ValueData: ""; Flags: uninsdeletevalue
@@ -157,6 +166,8 @@ Root: HKA; Subkey: "Software\Classes\Applications\pptview.exe\shell\open\command
 Root: HKA; Subkey: "Software\Classes\Applications\xlsx-viewer.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{cm:XlsApp}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\xlsx-viewer.exe\SupportedTypes"; ValueType: string; ValueName: ".xlsx"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\xlsx-viewer.exe\SupportedTypes"; ValueType: string; ValueName: ".xlsm"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\xlsx-viewer.exe\SupportedTypes"; ValueType: string; ValueName: ".csv"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\xlsx-viewer.exe\SupportedTypes"; ValueType: string; ValueName: ".tsv"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\xlsx-viewer.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\xlsx-viewer.exe"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\Applications\docx-viewer.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{cm:DocApp}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\docx-viewer.exe\SupportedTypes"; ValueType: string; ValueName: ".docx"; ValueData: ""
@@ -178,6 +189,8 @@ Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities"; ValueType: st
 Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDesc}"
 Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsx"; ValueData: "PXDViewers.Workbook"
 Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsm"; ValueData: "PXDViewers.Workbook"
+Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".csv"; ValueData: "PXDViewers.Csv"
+Root: HKA; Subkey: "Software\PXDViewers\xlsx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tsv"; ValueData: "PXDViewers.Csv"
 Root: HKA; Subkey: "Software\PXDViewers\docx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{cm:DocApp}"
 Root: HKA; Subkey: "Software\PXDViewers\docx-viewer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:AppDesc}"
 Root: HKA; Subkey: "Software\PXDViewers\docx-viewer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "PXDViewers.Document"

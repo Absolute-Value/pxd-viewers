@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod chart;
+mod csv;
 mod fonts;
 mod metafile;
 mod numfmt;
@@ -271,7 +272,16 @@ impl App {
     }
 
     fn open(&mut self, p: PathBuf) {
-        match std::fs::read(&p).map_err(|e| e.to_string()).and_then(Workbook::open) {
+        let ext = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let opened = std::fs::read(&p).map_err(|e| e.to_string()).and_then(|bytes| {
+            if matches!(ext.as_str(), "csv" | "tsv" | "tab" | "txt") {
+                Workbook::from_csv(&bytes, &name)
+            } else {
+                Workbook::open(bytes)
+            }
+        });
+        match opened {
             Ok(wb) => {
                 for f in &wb.styles.fonts {
                     self.fonts.ensure(&f.name);
@@ -404,7 +414,11 @@ impl window::App for App {
 
 impl App {
     fn pick_file(&mut self) {
-        if let Some(p) = rfd::FileDialog::new().add_filter("Excel", &["xlsx", "xlsm", "xltx", "xltm"]).pick_file() {
+        if let Some(p) = rfd::FileDialog::new()
+            .add_filter("Excel・CSV", &["xlsx", "xlsm", "xltx", "xltm", "csv", "tsv", "txt"])
+            .add_filter("Excel", &["xlsx", "xlsm", "xltx", "xltm"])
+            .add_filter("CSV・TSV", &["csv", "tsv", "txt"])
+            .pick_file() {
             self.open(p);
         }
     }
@@ -541,7 +555,7 @@ impl App {
             job.append(version(), 0.0, TextFormat { font_id: FontId::new(13.0, FontFamily::Proportional), color: MUTED, valign: Align::BOTTOM, ..Default::default() });
             ui.label(job);
             ui.add_space(8.0);
-            ui.label(egui::RichText::new(".xlsx ファイルをここにドロップするか、「ファイルを開く」を押してください。").size(14.0));
+            ui.label(egui::RichText::new(".xlsx・.csv ファイルをここにドロップするか、「ファイルを開く」を押してください。").size(14.0));
             if let Some(e) = &self.error {
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new(format!("開けませんでした: {e}")).size(14.0).color(ERROR));
