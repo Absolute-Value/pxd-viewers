@@ -1153,6 +1153,76 @@ impl Workbook {
         })
     }
 
+    /// A one-sheet workbook from CSV / TSV, named after the file. Numbers become numbers
+    /// (leading zeros stay text), everything else text; the font is Excel's Japanese default.
+    pub fn from_csv(bytes: &[u8], file_name: &str) -> Result<Workbook, String> {
+        use crate::csv;
+        let ext = file_name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+        let text = csv::decode(bytes);
+        let rows = csv::parse(&text, csv::delimiter(&text, &ext));
+        let mut sh = Sheet { show_grid: true, zoom: 1.0, ..Default::default() };
+        let mut widths: Vec<f64> = Vec::new();
+        // columns of codes such as postal codes stay text (see csv::is_code)
+        let mut code_cols: Vec<bool> = Vec::new();
+        for fields in &rows {
+            for (c, f) in fields.iter().enumerate().take(16_384) {
+                if csv::is_code(f) {
+                    if code_cols.len() <= c {
+                        code_cols.resize(c + 1, false);
+                    }
+                    code_cols[c] = true;
+                }
+            }
+        }
+        for (r, fields) in rows.iter().enumerate().take(1_048_576) {
+            let mut cells = Vec::new();
+            for (c, f) in fields.iter().enumerate().take(16_384) {
+                if f.is_empty() {
+                    continue;
+                }
+                let as_number = if code_cols.get(c).copied().unwrap_or(false) { None } else { csv::number(f) };
+                let value = match as_number {
+                    Some(n) => Value::Number(n),
+                    None => Value::Str(f.clone()),
+                };
+                if widths.len() <= c {
+                    widths.resize(c + 1, 0.0);
+                }
+                widths[c] = widths[c].max(f.lines().map(csv::text_width).fold(0.0, f64::max));
+                cells.push(Cell { col: c as u32, value, style: 0, formula: None });
+            }
+            if let Some(last) = cells.last() {
+                sh.max_row = sh.max_row.max(r as u32);
+                sh.max_col = sh.max_col.max(last.col);
+                sh.rows.insert(r as u32, RowInfo { cells, ..Default::default() });
+            }
+        }
+        // widths that fit the text, up to 50 characters (Excel itself opens CSV at 8.43)
+        for (c, w) in widths.iter().enumerate() {
+            let width = Some((w + 1.5).clamp(8.43, 50.0));
+            sh.cols.push(ColInfo { min: c as u32, max: c as u32, width, hidden: false, style: None });
+        }
+        let mut styles = parse_styles("");
+        styles.fonts = vec![Font { name: "游ゴシック".into(), size: 11.0, ..Default::default() }];
+        let name = file_name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(file_name).to_string();
+        // an empty zip archive (only the end-of-central-directory record): CSV has no parts to read
+        let mut eocd = vec![0u8; 22];
+        eocd[..4].copy_from_slice(b"PK\x05\x06");
+        let zip = zip::ZipArchive::new(std::io::Cursor::new(eocd)).map_err(|e| e.to_string())?;
+        Ok(Workbook {
+            sheets: vec![SheetMeta { name, path: String::new(), hidden: false }],
+            styles,
+            theme: parse_theme(""),
+            date1904: false,
+            loaded: vec![Some(sh)],
+            charts_done: vec![true],
+            images: HashMap::new(),
+            active_tab: 0,
+            zip,
+            shared: Vec::new(),
+        })
+    }
+
     fn load_cells(&mut self, i: usize) {
         if self.loaded[i].is_none() {
             let path = self.sheets[i].path.clone();

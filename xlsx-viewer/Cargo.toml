@@ -15,7 +15,10 @@ winit = "0.30.13"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Graphics_GdiPlus", "Win32_UI_Shell"] }
+windows-sys = { version = "0.61", features = ["Win32_Graphics_GdiPlus", "Win32_UI_Shell", "Win32_Globalization"] }
+
+[target.'cfg(not(windows))'.dependencies]
+encoding_rs = "0.8"
 
 [build-dependencies]
 winresource = "0.1.34"

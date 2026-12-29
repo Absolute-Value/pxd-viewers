@@ -134,9 +134,10 @@ fn fetch_latest() -> Option<Release> {
 }
 
 /// Check for a newer version than `current` on a background thread and call `notify` with it
-/// (only when there is one). Does nothing for development builds or when turned off.
+/// (only when there is one). Does nothing for development and local builds or when turned off.
 pub fn check_in_background<F: FnOnce(Release) + Send + 'static>(current: &'static str, notify: F) {
-    if parse_version(current).is_none() || !enabled() {
+    // only builds made by the release workflow (PXD_VERSION set) check; local builds never do
+    if option_env!("PXD_VERSION").is_none() || parse_version(current).is_none() || !enabled() {
         return;
     }
     std::thread::spawn(move || {

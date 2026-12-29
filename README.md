@@ -8,7 +8,7 @@ Microsoft Office や LibreOffice は不要です。どの EXE もランタイム
 | アプリ | 対象 | EXE のサイズ（目安） | 表示の仕組み | 詳細 |
 |---|---|---|---|---|
 | `pptview.exe` | .pptx / .pptm / .ppsx | 約 4 MB | 自前描画（tiny-skia、GPU 不要） | [pptview/README.md](pptview/README.md) |
-| `xlsx-viewer.exe` | .xlsx / .xlsm | 約 4 MB | egui の描画結果を CPU で描画（GPU 不要） | [xlsx-viewer/README.md](xlsx-viewer/README.md) |
+| `xlsx-viewer.exe` | .xlsx / .xlsm / .csv / .tsv | 約 4 MB | egui の描画結果を CPU で描画（GPU 不要） | [xlsx-viewer/README.md](xlsx-viewer/README.md) |
 | `docx-viewer.exe` | .docx / .docm | 約 1 MB | OS 内蔵の WebView2（Windows 10/11 に標準搭載） | [docx-viewer/README.md](docx-viewer/README.md) |
 
 ## インストール（Windows 10 / 11）
@@ -19,6 +19,7 @@ Microsoft Office や LibreOffice は不要です。どの EXE もランタイム
    - **インストール先を PATH に追加する**（コマンドプロンプトなどから `pptview`、`xlsx-viewer`、`docx-viewer` を実行できます）
 3. 完了後、.pptx・.xlsx・.docx をダブルクリックすると、それぞれのビューアで開きます。
 
+- .csv・.tsv はダブルクリックでは開きません（Excel やテキストエディターで開く人も多いため）。右クリック →「プログラムから開く」で「XLSX ビューア (xlsx-viewer)」を選ぶと開けます。
 - 管理者権限は不要です（既定は「自分だけにインストール」で、`%LOCALAPPDATA%\Programs\PXDViewers` に入ります）。
   インストーラーの最初の画面で「すべてのユーザー」を選ぶと `C:\Program Files\PXDViewers` に入ります。
 - アンインストールは「設定 → アプリ」から行えます。PATH と関連付けも元に戻ります。
